@@ -10,6 +10,15 @@ operator Jastip.
 
 ## Menjalankan
 
+Cara cepat (semua service di jendela terpisah):
+
+```powershell
+.\scripts\setup.ps1 -PgPassword isur123
+.\scripts\dev-all.ps1
+```
+
+Atau manual:
+
 ```powershell
 # 1. Database + seed
 .\scripts\setup.ps1 -PgPassword isur123
@@ -97,3 +106,28 @@ browser langsung (saat ini seluruh data diambil server-side).
   komponen `ProductCard` dan `detail-media` dapat memakai `image_url`.
 - Halaman bersifat dinamis (`force-dynamic`) supaya perubahan harga/stok dari
   dashboard langsung terlihat.
+
+## Troubleshooting
+
+**“Tidak dapat terhubung ke server katalog”**
+
+Penyebab paling umum: API belum berjalan. Cek:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/health
+```
+
+Jika gagal, jalankan API:
+
+```powershell
+cd api
+npm run dev
+```
+
+Lalu refresh halaman web. Jika port API berbeda, set `API_URL` di
+`web/.env.local` dan restart `npm run dev`.
+
+**Perubahan `.env.local` tidak terbaca**
+
+Next.js hanya membaca env saat server start. Hentikan lalu jalankan ulang
+`npm run dev`.

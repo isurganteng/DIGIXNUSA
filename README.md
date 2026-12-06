@@ -29,6 +29,7 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  └─ tests/constraint_tests.sql     # regression test aturan bisnis
 ├─ scripts/
 │  ├─ setup.ps1                      # buat DB + apply seluruh schema + verify
+│  ├─ dev-all.ps1                    # jalankan API + admin + web sekaligus
 │  └─ test-constraints.ps1           # jalankan regression test
 ├─ api/                              # backend API (Fastify + TypeScript)
 │  ├─ src/
@@ -77,8 +78,11 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 ## Quick start
 
 ```powershell
-# Dari root repo
+# 1. Dari root repo: siapkan database + seed
 .\scripts\setup.ps1 -PgPassword isur123
+
+# 2. Jalankan API + admin + web sekaligus (jendela terpisah)
+.\scripts\dev-all.ps1
 
 # Recreate database dari nol
 .\scripts\setup.ps1 -PgPassword isur123 -Reset
