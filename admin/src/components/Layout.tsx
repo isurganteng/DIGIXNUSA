@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  BellRing,
   Building2,
   ClipboardCheck,
   CreditCard,
@@ -28,6 +29,7 @@ const ADMIN_NAV = [
   { to: '/verifications', label: 'Verifikasi', icon: ClipboardCheck },
   { to: '/subscriptions', label: 'Langganan', icon: CreditCard },
   { to: '/invoices', label: 'Invoice', icon: ReceiptText },
+  { to: '/notifications', label: 'Notifikasi', icon: BellRing },
 ];
 
 const MERCHANT_NAV = [

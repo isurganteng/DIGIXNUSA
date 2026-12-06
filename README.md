@@ -26,6 +26,7 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  ├─ 04_seed.sql                    # master data + 1 dataset demo end-to-end
 │  ├─ 10_migration_v1_1_to_v1_2.sql  # upgrade dari v1.1 (M01–M07)
 │  ├─ 05_app_role.sql                # role PostgreSQL least-privilege
+│  ├─ 20_notifications.sql           # outbox notifikasi (ops)
 │  ├─ 99_verify.sql                  # verifikasi 34 tabel & object
 │  └─ tests/constraint_tests.sql     # regression test aturan bisnis
 ├─ scripts/
@@ -226,6 +227,7 @@ Aplikasi `admin/` (React + Vite) dipakai oleh dua role:
 - Langganan katalog & internet: ubah status dan terbitkan invoice terpisah.
 - Invoice: filter status, tandai lunas, atau void; total terbuka tampil di
   dashboard.
+- Notifikasi: outbox email/WhatsApp dengan status, error, dan retry.
 
 **Merchant**
 - Ringkasan toko dan produk terbaru.

@@ -4,6 +4,7 @@ import { one, query, withTransaction } from '../db.js';
 import { AppError } from '../errors.js';
 import { getPagination, uuidPattern, validate } from '../lib/http.js';
 import { slugify, uniqueSlug } from '../lib/slug.js';
+import { enqueueNotification, notificationTemplates } from '../lib/notifications.js';
 
 const userIdParam = z.object({ userId: z.string().regex(uuidPattern) });
 const storeIdParam = z.object({ storeId: z.string().regex(uuidPattern) });
@@ -56,6 +57,7 @@ const storeListQuery = z.object({
 
 const reviewIdParam = z.object({ reviewId: z.string().regex(uuidPattern) });
 const verificationIdParam = z.object({ verificationId: z.string().regex(uuidPattern) });
+const notificationIdParam = z.object({ notificationId: z.string().regex(uuidPattern) });
 
 const moderationSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
@@ -78,6 +80,13 @@ const verificationListQuery = z.object({
 
 const verificationActionSchema = z.object({
   status: z.enum(['VERIFIED', 'REJECTED']),
+});
+
+const notificationListQuery = z.object({
+  status: z.enum(['PENDING', 'SENDING', 'SENT', 'FAILED', 'CANCELLED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
 const subscriptionListQuery = z.object({
@@ -299,6 +308,34 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         [body.status, body.notes ?? null, request.user.sub, reviewId],
       );
       if (!updated) throw AppError.notFound('Review not found');
+
+      const info = await one<{ email: string; target: string }>(
+        `SELECT u.email, COALESCE(p.product_name, s.store_name) AS target
+           FROM reviews r
+           JOIN users u ON u.user_id = r.user_id
+           LEFT JOIN stores s ON s.store_id = r.store_id
+           LEFT JOIN products p ON p.product_id = r.product_id
+          WHERE r.review_id = $1`,
+        [reviewId],
+      );
+      if (info) {
+        const template = notificationTemplates.reviewModerated(
+          info.target,
+          body.status,
+          body.notes ?? null,
+        );
+        await enqueueNotification({
+          channel: 'EMAIL',
+          recipient: info.email,
+          template: 'review_moderated',
+          subject: template.subject,
+          body: template.body,
+          payload: { reviewId },
+        }).catch((error) => {
+          request.log.error({ err: error }, 'Failed to enqueue review notification');
+        });
+      }
+
       return updated;
     },
   );
@@ -380,6 +417,29 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         [body.status, request.user.sub, verificationId],
       );
       if (!updated) throw AppError.notFound('Purchase verification not found');
+
+      const info = await one<{ email: string; store_name: string }>(
+        `SELECT u.email, s.store_name
+           FROM purchase_verifications pv
+           JOIN users u ON u.user_id = pv.user_id
+           JOIN stores s ON s.store_id = pv.store_id
+          WHERE pv.verification_id = $1`,
+        [verificationId],
+      );
+      if (info) {
+        const template = notificationTemplates.claimVerified(info.store_name, body.status);
+        await enqueueNotification({
+          channel: 'EMAIL',
+          recipient: info.email,
+          template: 'claim_verified',
+          subject: template.subject,
+          body: template.body,
+          payload: { verificationId, status: body.status },
+        }).catch((error) => {
+          request.log.error({ err: error }, 'Failed to enqueue verification notification');
+        });
+      }
+
       return updated;
     },
   );
@@ -744,6 +804,69 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         ],
       );
       if (!updated) throw AppError.notFound('Internet invoice not found');
+      return updated;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Notification outbox
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/notifications',
+    { ...guard, schema: { tags: ['admin'], summary: 'List notification outbox messages' } },
+    async (request) => {
+      const filters = validate(notificationListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(recipient ILIKE $${params.length}
+            OR template ILIKE $${params.length}
+            OR subject ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT notification_id, channel, recipient, template, subject, status,
+                attempts, last_error, scheduled_at, sent_at, created_at,
+                count(*) OVER() AS total_count
+           FROM notification_outbox
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.post(
+    '/admin/notifications/:notificationId/retry',
+    { ...guard, schema: { tags: ['admin'], summary: 'Requeue a failed notification' } },
+    async (request) => {
+      const { notificationId } = validate(notificationIdParam, request.params);
+      const updated = await one(
+        `UPDATE notification_outbox
+            SET status = 'PENDING', attempts = 0, last_error = NULL,
+                scheduled_at = now(), updated_at = now()
+          WHERE notification_id = $1
+          RETURNING notification_id, status, attempts, scheduled_at`,
+        [notificationId],
+      );
+      if (!updated) throw AppError.notFound('Notification not found');
       return updated;
     },
   );

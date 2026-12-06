@@ -268,6 +268,25 @@ test('visitor can register, claim a purchase and submit a review', async () => {
   assert.equal(duplicate.statusCode, 409);
 });
 
+test('notifications are queued for visitor activity', async () => {
+  const adminLogin = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'Admin#12345' },
+  });
+  const adminHeaders = { authorization: `Bearer ${adminLogin.json().token as string}` };
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/admin/notifications?limit=100',
+    headers: adminHeaders,
+  });
+  assert.equal(response.statusCode, 200);
+  const rows = response.json().data as Array<{ recipient: string; status: string }>;
+  assert.ok(rows.length >= 1);
+  assert.ok(rows.some((row) => row.recipient.includes('visitor+')));
+});
+
 test('admin dashboard stats summarize catalog data', async () => {
   const login = await app.inject({
     method: 'POST',

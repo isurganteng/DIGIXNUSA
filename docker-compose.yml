@@ -16,6 +16,7 @@ services:
       - ./database/02_constraints_indexes.sql:/docker-entrypoint-initdb.d/02_constraints_indexes.sql:ro
       - ./database/03_functions_triggers.sql:/docker-entrypoint-initdb.d/03_functions_triggers.sql:ro
       - ./database/04_seed.sql:/docker-entrypoint-initdb.d/04_seed.sql:ro
+      - ./database/20_notifications.sql:/docker-entrypoint-initdb.d/20_notifications.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d digixnusa']
       interval: 5s
@@ -35,6 +36,11 @@ services:
       UPLOAD_DIR: /app/uploads
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:3000}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      SITE_URL: ${SITE_URL:-http://localhost:3001}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-DIGIXNUSA <no-reply@digixnusa.local>}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
     ports:
       - '${API_PORT:-3000}:3000'
     volumes:
@@ -61,6 +67,24 @@ services:
       - '${ADMIN_PORT:-8080}:80'
     depends_on:
       api:
+        condition: service_healthy
+
+  worker:
+    build: ./api
+    restart: unless-stopped
+    command: ['node', 'dist/worker/notifications.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/digixnusa
+      SITE_URL: ${SITE_URL:-http://localhost:3001}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-DIGIXNUSA <no-reply@digixnusa.local>}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      NOTIFICATION_POLL_MS: ${NOTIFICATION_POLL_MS:-5000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      db:
         condition: service_healthy
 
   web:

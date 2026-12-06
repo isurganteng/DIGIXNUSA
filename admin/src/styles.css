@@ -1846,6 +1846,17 @@ a.merchant-store-card:hover {
   max-width: 780px;
 }
 
+.notification-error {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-size: 11px;
+  color: var(--red);
+}
+
 .tabs {
   display: inline-flex;
   gap: 4px;

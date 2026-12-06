@@ -46,6 +46,7 @@ Login otomatis mengarahkan ke dashboard sesuai role:
 | `/verifications` | Verifikasi pembelian: periksa bukti, VERIFIED/REJECTED |
 | `/subscriptions` | Langganan katalog & internet, ubah status, terbitkan invoice |
 | `/invoices` | Invoice katalog & internet, tandai lunas / void |
+| `/notifications` | Outbox email/WhatsApp, status kirim, retry yang gagal |
 
 ## Halaman Merchant
 

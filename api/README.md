@@ -188,6 +188,8 @@ Invoke-RestMethod http://localhost:3000/api/v1/merchant/products -Method Post `
 | PATCH | `/admin/catalog-invoices/:invoiceId` | ubah status invoice |
 | GET | `/admin/internet-invoices?status=&q=` | invoice internet |
 | PATCH | `/admin/internet-invoices/:invoiceId` | ubah status invoice |
+| GET | `/admin/notifications?status=&q=` | outbox notifikasi |
+| POST | `/admin/notifications/:notificationId/retry` | antrekan ulang notifikasi gagal |
 
 ## Format response
 
@@ -216,6 +218,32 @@ Pemetaan error database:
 | `23514`, `23502`, `P0001` | 422 | aturan bisnis database / trigger |
 | `401` | 401 | token tidak valid |
 | `403` | 403 | role / akses toko tidak sesuai |
+
+## Notification worker
+
+Email/WhatsApp dikirim asynchronous lewat tabel `notification_outbox`.
+
+```powershell
+# development
+cd api
+npm run worker:dev
+
+# production (setelah build)
+npm run worker:notifications
+```
+
+Provider bersifat opsional:
+
+| Env | Fungsi |
+|---|---|
+| `RESEND_API_KEY` | kirim email via Resend |
+| `EMAIL_FROM` | alamat pengirim |
+| `WHATSAPP_API_URL` | endpoint pengiriman WhatsApp |
+| `WHATSAPP_TOKEN` | bearer token endpoint WhatsApp |
+| `NOTIFICATION_POLL_MS` | interval polling (default 5000) |
+
+Tanpa kredensial, worker mencatat pesan ke log dan menandainya `SENT`
+(berguna untuk development). Retry otomatis hingga 5 kali dengan backoff.
 
 ## Catatan
 

@@ -60,7 +60,8 @@ jobs:
             database/01_tables.sql \
             database/02_constraints_indexes.sql \
             database/03_functions_triggers.sql \
-            database/04_seed.sql; do
+            database/04_seed.sql \
+            database/20_notifications.sql; do
             echo "==> $file"
             psql -d digixnusa -v ON_ERROR_STOP=1 -f "$file"
           done

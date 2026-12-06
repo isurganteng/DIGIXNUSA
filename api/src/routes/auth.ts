@@ -5,6 +5,7 @@ import { AppError } from '../errors.js';
 import { validate } from '../lib/http.js';
 import type { Role } from '../lib/roles.js';
 import { config } from '../config.js';
+import { enqueueNotification, notificationTemplates } from '../lib/notifications.js';
 
 const loginSchema = z.object({
   email: z.string().email().max(255),
@@ -139,6 +140,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         { email: created.email, role: created.role },
         { sub: created.user_id, expiresIn: config.JWT_EXPIRES_IN },
       );
+
+      const welcome = notificationTemplates.welcome(created.full_name ?? created.email);
+      await enqueueNotification({
+        channel: 'EMAIL',
+        recipient: created.email,
+        template: 'welcome',
+        subject: welcome.subject,
+        body: welcome.body,
+      }).catch((error) => {
+        request.log.error({ err: error }, 'Failed to enqueue welcome notification');
+      });
 
       return {
         token,

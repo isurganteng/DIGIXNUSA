@@ -12,6 +12,7 @@ import { ReviewsPage } from './pages/ReviewsPage';
 import { VerificationsPage } from './pages/VerificationsPage';
 import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { MerchantOverviewPage } from './pages/merchant/MerchantOverviewPage';
 import { MerchantStoresPage } from './pages/merchant/MerchantStoresPage';
 import { MerchantStoreDetailPage } from './pages/merchant/MerchantStoreDetailPage';
@@ -60,6 +61,7 @@ export function App() {
           <Route path="/verifications" element={<VerificationsPage />} />
           <Route path="/subscriptions" element={<SubscriptionsPage />} />
           <Route path="/invoices" element={<InvoicesPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
       </Route>
 

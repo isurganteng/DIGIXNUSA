@@ -96,7 +96,8 @@ $scripts = @(
     '01_tables.sql',
     '02_constraints_indexes.sql',
     '03_functions_triggers.sql',
-    '04_seed.sql'
+    '04_seed.sql',
+    '20_notifications.sql'
 )
 
 foreach ($script in $scripts) {

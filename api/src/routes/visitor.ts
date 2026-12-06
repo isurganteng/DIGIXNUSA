@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { one, query, withTransaction } from '../db.js';
 import { AppError } from '../errors.js';
 import { getPagination, uuidPattern, validate } from '../lib/http.js';
+import { enqueueNotification, notificationTemplates } from '../lib/notifications.js';
 
 const e164 = /^\+[1-9][0-9]{7,14}$/;
 
@@ -211,8 +212,8 @@ export async function visitorRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const body = validate(claimSchema, request.body);
 
-      const store = await one<{ store_id: string }>(
-        `SELECT store_id FROM stores WHERE store_id = $1 AND deleted_at IS NULL`,
+      const store = await one<{ store_id: string; store_name: string }>(
+        `SELECT store_id, store_name FROM stores WHERE store_id = $1 AND deleted_at IS NULL`,
         [body.storeId],
       );
       if (!store) throw AppError.notFound('Toko tidak ditemukan.');
@@ -251,6 +252,19 @@ export async function visitorRoutes(app: FastifyInstance): Promise<void> {
           body.proofReference ?? null,
         ],
       );
+
+      const template = notificationTemplates.claimReceived(store.store_name);
+      await enqueueNotification({
+        channel: 'EMAIL',
+        recipient: request.user.email,
+        template: 'claim_received',
+        subject: template.subject,
+        body: template.body,
+        payload: { verificationId: created && (created as { verification_id?: string }).verification_id },
+      }).catch((error) => {
+        request.log.error({ err: error }, 'Failed to enqueue claim notification');
+      });
+
       return created;
     },
   );

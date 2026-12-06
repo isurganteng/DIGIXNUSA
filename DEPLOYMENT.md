@@ -23,6 +23,7 @@ Service:
 | `api` | 3000 | Fastify API + `/docs` + `/uploads` |
 | `admin` | 8080 | Admin & merchant console (nginx) |
 | `web` | 3001 | Katalog publik (Next.js) |
+| `worker` | — | Worker notifikasi email/WhatsApp |
 
 Volume `uploads_data` menyimpan gambar produk/logo. Backup volume ini bersama
 dump database.
@@ -140,6 +141,8 @@ Semua push ke `main` dan pull request akan diverifikasi.
 - [ ] Migrasi baru dijalankan terkontrol (`database/10_*`), bukan lewat init.
 - [ ] Object storage / volume persisten untuk gambar produk sudah dibackup.
 - [ ] `PUBLIC_API_URL` mengarah ke domain API yang dapat diakses browser.
+- [ ] Worker notifikasi berjalan; isi `RESEND_API_KEY` / `WHATSAPP_API_URL`
+      atau pahami mode log.
 - [ ] Rotasi kredensial & token akses.
 
 ## Catatan migrasi

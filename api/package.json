@@ -12,7 +12,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "cross-env NODE_ENV=test tsx --test src/app.test.ts"
+    "test": "cross-env NODE_ENV=test tsx --test src/app.test.ts",
+    "worker:dev": "tsx src/worker/notifications.ts",
+    "worker:notifications": "node dist/worker/notifications.js"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

@@ -399,6 +399,20 @@ export interface InvoiceRow {
   invoice_type: 'CATALOG' | 'INTERNET';
 }
 
+export interface NotificationRow {
+  notification_id: string;
+  channel: 'EMAIL' | 'WHATSAPP';
+  recipient: string;
+  template: string;
+  subject: string | null;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  scheduled_at: string;
+  sent_at: string | null;
+  created_at: string;
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: { email, password } }),
@@ -675,6 +689,20 @@ export const api = {
       method: 'PATCH',
       token,
       body: { status },
+    }),
+
+  notifications: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<NotificationRow>>(`/api/v1/admin/notifications${qs(params)}`, {
+      token,
+    }),
+
+  retryNotification: (token: string, notificationId: string) =>
+    request(`/api/v1/admin/notifications/${notificationId}/retry`, {
+      method: 'POST',
+      token,
     }),
 
   markets: () => request<{ data: MarketRow[] }>('/api/v1/catalog/markets'),

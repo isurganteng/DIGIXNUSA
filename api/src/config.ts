@@ -18,6 +18,11 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default('uploads'),
   PUBLIC_API_URL: z.string().url().default('http://localhost:3000'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(25).default(5),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('DIGIXNUSA <no-reply@digixnusa.local>'),
+  WHATSAPP_API_URL: z.string().url().optional(),
+  WHATSAPP_TOKEN: z.string().optional(),
+  NOTIFICATION_POLL_MS: z.coerce.number().int().min(1000).default(5000),
 });
 
 const parsed = envSchema.safeParse(process.env);
