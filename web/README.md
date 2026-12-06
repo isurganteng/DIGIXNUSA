@@ -1,8 +1,12 @@
 # DIGIXNUSA Public Catalog
 
+![Beranda katalog publik](../docs/screenshots/public-home.png)
+
 Website katalog publik DIGIXNUSA v1.2. Pengunjung dapat mencari produk dan
 toko, melihat harga, membuka denah kios, lalu diarahkan ke WhatsApp toko atau
 operator Jastip.
+
+Lihat galeri lengkap: [`docs/SCREENSHOTS.md`](../docs/SCREENSHOTS.md).
 
 - **Stack**: Next.js 16 (App Router) + React 19 + TypeScript
 - **Data**: API Fastify (`api/`) — server-side fetch, tanpa akses DB langsung

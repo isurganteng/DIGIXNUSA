@@ -12,6 +12,14 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 - Primary key: **UUID** (`gen_random_uuid()`)
 - Waktu: `TIMESTAMPTZ` (UTC), uang: `NUMERIC(18,2)`
 
+## Tangkapan layar
+
+![Dashboard admin](docs/screenshots/admin-dashboard.png)
+
+Lihat galeri lengkap beserta keterangan di
+[`docs/SCREENSHOTS.md`](docs/SCREENSHOTS.md) — login console, dashboard admin,
+dashboard merchant, dan beranda katalog publik.
+
 ---
 
 ## Struktur repo

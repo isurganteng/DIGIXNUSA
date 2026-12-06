@@ -1,6 +1,9 @@
 # DIGIXNUSA Admin & Merchant Console
 
+![Dashboard admin](../docs/screenshots/admin-dashboard.png)
+
 Aplikasi web untuk admin dan merchant mengelola katalog DIGIXNUSA v1.2.
+Lihat galeri lengkap: [`docs/SCREENSHOTS.md`](../docs/SCREENSHOTS.md).
 
 - **Stack**: React 19 + TypeScript + Vite + React Router
 - **Styling**: CSS murni (design system ringan, responsive)
