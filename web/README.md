@@ -54,6 +54,8 @@ SITE_URL=http://localhost:3001
 | `/stores` | Direktori toko + filter pasar + pagination |
 | `/stores/[slug]` | Profil toko: info kios, kanal pemesanan, semua produk |
 | `/markets` | Direktori pasar aktif |
+| `/account/login` | Login / daftar akun pengunjung |
+| `/account` | Profil, consent, klaim pembelian, dan ulasan pengunjung |
 | `/markets/[slug]` | Denah lantai interaktif (polygon PostGIS) + daftar unit |
 
 Fitur denah:

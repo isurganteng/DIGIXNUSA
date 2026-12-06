@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
+import { VisitorAuthProvider } from '@/lib/visitor-auth';
 import './globals.css';
 
 const siteUrl =
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">
           Lewati ke konten
         </a>
-        <SiteHeader />
-        <main id="main">{children}</main>
-        <SiteFooter />
+        <VisitorAuthProvider>
+          <SiteHeader />
+          <main id="main">{children}</main>
+          <SiteFooter />
+        </VisitorAuthProvider>
         <div className="mobile-search-bar">
           <form action="/products" method="get">
             <input name="q" placeholder="Cari produk atau toko…" aria-label="Cari katalog" />

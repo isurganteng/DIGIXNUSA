@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Search, Store } from 'lucide-react';
+import { AccountLink } from './account-link';
 
 const NAV = [
   { href: '/products', label: 'Katalog' },
@@ -45,6 +46,7 @@ export function SiteHeader() {
             <Store size={15} />
             Denah pasar
           </Link>
+          <AccountLink />
         </div>
       </div>
     </header>

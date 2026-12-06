@@ -174,6 +174,100 @@ test('admin can list subscriptions and invoices', async () => {
   assert.ok(internetInvoices.json().data.length >= 1);
 });
 
+test('visitor can register, claim a purchase and submit a review', async () => {
+  const suffix = Date.now();
+  const email = `visitor+${suffix}@example.com`;
+
+  const register = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: {
+      email,
+      password: 'Visitor#12345',
+      fullName: 'Visitor Test',
+      phoneNumber: '+6281200000123',
+      marketingOptIn: true,
+    },
+  });
+  assert.equal(register.statusCode, 200);
+  const visitorToken = register.json().token as string;
+  assert.ok(visitorToken);
+
+  const visitorHeaders = { authorization: `Bearer ${visitorToken}` };
+
+  const profile = await app.inject({
+    method: 'GET',
+    url: '/api/v1/visitor/profile',
+    headers: visitorHeaders,
+  });
+  assert.equal(profile.statusCode, 200);
+  assert.equal(profile.json().email, email);
+
+  const consent = await app.inject({
+    method: 'POST',
+    url: '/api/v1/visitor/consents',
+    headers: visitorHeaders,
+    payload: { channel: 'EMAIL', status: 'GRANTED' },
+  });
+  assert.equal(consent.statusCode, 200);
+
+  const stores = await app.inject({ method: 'GET', url: '/api/v1/catalog/stores?limit=1' });
+  const storeId = stores.json().data[0].store_id as string;
+  const channels = await app.inject({ method: 'GET', url: '/api/v1/catalog/channels' });
+  const channelId = channels.json().data[0].channel_id as string;
+
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/api/v1/visitor/purchase-verifications',
+    headers: visitorHeaders,
+    payload: {
+      storeId,
+      channelId,
+      externalOrderRef: `TEST-${suffix}`,
+      proofReference: 'https://example.com/proof.jpg',
+    },
+  });
+  assert.equal(claim.statusCode, 200);
+  const verificationId = claim.json().verification_id as string;
+
+  const adminLogin = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'Admin#12345' },
+  });
+  const adminHeaders = { authorization: `Bearer ${adminLogin.json().token as string}` };
+
+  const verify = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/admin/purchase-verifications/${verificationId}`,
+    headers: adminHeaders,
+    payload: { status: 'VERIFIED' },
+  });
+  assert.equal(verify.statusCode, 200);
+
+  const review = await app.inject({
+    method: 'POST',
+    url: '/api/v1/visitor/reviews',
+    headers: visitorHeaders,
+    payload: {
+      verificationId,
+      rating: 5,
+      reviewText: 'Pelayanan baik dan cepat.',
+      target: 'STORE',
+    },
+  });
+  assert.equal(review.statusCode, 200);
+  assert.equal(review.json().moderation_status, 'PENDING');
+
+  const duplicate = await app.inject({
+    method: 'POST',
+    url: '/api/v1/visitor/reviews',
+    headers: visitorHeaders,
+    payload: { verificationId, rating: 4, target: 'STORE' },
+  });
+  assert.equal(duplicate.statusCode, 409);
+});
+
 test('admin dashboard stats summarize catalog data', async () => {
   const login = await app.inject({
     method: 'POST',

@@ -197,8 +197,9 @@ Backend di `api/` mencakup:
 
 | Area | Endpoint |
 |---|---|
-| Auth | `POST /auth/login`, `GET /auth/me` |
+| Auth | `POST /auth/login`, `POST /auth/register`, `GET /auth/me` |
 | Katalog publik | kategori, market + denah polygon, toko, produk, harga, rating |
+| Pengunjung | profil, consent, klaim pembelian, upload bukti, ulasan |
 | Merchant | toko, produk, gambar, harga, riwayat harga, kanal pemesanan |
 | Admin | user, merchant, toko, status, statistik dashboard |
 
@@ -247,6 +248,9 @@ Aplikasi `web/` (Next.js App Router) untuk pengunjung:
 - Denah pasar interaktif: polygon kios dari PostGIS, warna status unit,
   panel detail unit (kode, tipe, luas).
 - Tombol redirect ke WhatsApp toko, operator Jastip, atau marketplace.
+- Akun pengunjung: registrasi/login, consent pemasaran per channel,
+  klaim pembelian + upload bukti, dan tulis ulasan setelah pembelian
+  terverifikasi admin.
 - Metadata SEO per halaman (produk, toko, pasar) + Open Graph.
 
 ---

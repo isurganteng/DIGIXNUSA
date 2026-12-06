@@ -19,6 +19,7 @@ import { merchantStoreRoutes } from './routes/merchant-stores.js';
 import { merchantProductRoutes } from './routes/merchant-products.js';
 import { adminRoutes } from './routes/admin.js';
 import { uploadRoutes } from './routes/uploads.js';
+import { visitorRoutes } from './routes/visitor.js';
 
 function pgErrorToAppError(error: { code?: string; constraint?: string; detail?: string }): AppError | null {
   switch (error.code) {
@@ -189,6 +190,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(merchantProductRoutes, { prefix: '/api/v1' });
   await app.register(adminRoutes, { prefix: '/api/v1' });
   await app.register(uploadRoutes, { prefix: '/api/v1' });
+  await app.register(visitorRoutes, { prefix: '/api/v1' });
 
   return app;
 }

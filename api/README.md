@@ -73,6 +73,7 @@ Akun demo dari seed:
 | Method | Path | Akses |
 |---|---|---|
 | POST | `/auth/login` | publik |
+| POST | `/auth/register` | publik (visitor) |
 | GET | `/auth/me` | login |
 
 ### Katalog publik (`/api/v1`)
@@ -148,8 +149,21 @@ Invoke-RestMethod http://localhost:3000/api/v1/merchant/products -Method Post `
 '@
 ```
 
-### Admin (`/api/v1`, role `ADMIN`)
+### Visitor (`/api/v1`, role `VISITOR`/`ADMIN`)
 
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/visitor/profile` | profil + nomor telepon |
+| PATCH | `/visitor/profile` | ubah nama/telepon |
+| GET | `/visitor/consents` | riwayat consent per channel |
+| POST | `/visitor/consents` | catat consent GRANTED/REVOKED |
+| GET | `/visitor/purchase-verifications` | klaim pembelian milik user |
+| POST | `/visitor/purchase-verifications` | ajukan klaim + bukti |
+| GET | `/visitor/reviews` | ulasan yang ditulis |
+| POST | `/visitor/reviews` | tulis ulasan dari klaim VERIFIED |
+| POST | `/visitor/uploads` | upload bukti pembelian (multipart) |
+
+### Admin (`/api/v1`, role `ADMIN`)
 | Method | Path | Keterangan |
 |---|---|---|
 | GET | `/admin/users?role=&status=&q=` | daftar user |

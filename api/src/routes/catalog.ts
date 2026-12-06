@@ -28,6 +28,23 @@ const mapQuery = z.object({
 
 export async function catalogRoutes(app: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
+  // Ordering channels (public master data for purchase claims)
+  // -------------------------------------------------------------------------
+  app.get(
+    '/catalog/channels',
+    { schema: { tags: ['catalog'], summary: 'List active ordering channels' } },
+    async () => {
+      const result = await query(
+        `SELECT channel_id, channel_code, channel_name, channel_type
+           FROM ordering_channels
+          WHERE status = 'ACTIVE'
+          ORDER BY channel_name`,
+      );
+      return { data: result.rows };
+    },
+  );
+
+  // -------------------------------------------------------------------------
   // Categories
   // -------------------------------------------------------------------------
   app.get(
