@@ -1,0 +1,300 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { one, query, withTransaction } from '../db.js';
+import { AppError } from '../errors.js';
+import { getPagination, uuidPattern, validate } from '../lib/http.js';
+import { slugify, uniqueSlug } from '../lib/slug.js';
+
+const userIdParam = z.object({ userId: z.string().regex(uuidPattern) });
+const storeIdParam = z.object({ storeId: z.string().regex(uuidPattern) });
+
+const userCreateSchema = z.object({
+  email: z.string().email().max(255),
+  password: z.string().min(8).max(200),
+  fullName: z.string().trim().max(150).nullish(),
+  role: z.enum(['ADMIN', 'MERCHANT', 'VISITOR', 'OPERATOR']).default('VISITOR'),
+});
+
+const userListQuery = z.object({
+  role: z.enum(['ADMIN', 'MERCHANT', 'VISITOR', 'OPERATOR']).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const userStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']),
+});
+
+const merchanteCreateSchema = z.object({
+  userId: z.string().regex(uuidPattern),
+  merchantName: z.string().trim().min(2).max(150),
+  phoneNumber: z
+    .string()
+    .regex(/^\+[1-9][0-9]{7,14}$/)
+    .nullish(),
+  identityStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).default('PENDING'),
+});
+
+const storeCreateSchema = z.object({
+  marketId: z.string().regex(uuidPattern),
+  unitId: z.string().regex(uuidPattern).nullish(),
+  storeName: z.string().trim().min(2).max(150),
+  slug: z.string().trim().min(2).max(160).optional(),
+  description: z.string().max(5000).nullish(),
+  status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']).default('DRAFT'),
+  merchantId: z.string().regex(uuidPattern).nullish(),
+});
+
+const storeListQuery = z.object({
+  status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export async function adminRoutes(app: FastifyInstance): Promise<void> {
+  const guard = { preHandler: [app.requireRole('ADMIN')] };
+
+  // -------------------------------------------------------------------------
+  // Users
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/users',
+    { ...guard, schema: { tags: ['admin'], summary: 'List users' } },
+    async (request) => {
+      const filters = validate(userListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['deleted_at IS NULL'];
+      if (filters.role) {
+        params.push(filters.role);
+        conditions.push(`role = $${params.length}`);
+      }
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(`(email ILIKE $${params.length} OR full_name ILIKE $${params.length})`);
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT user_id, email, full_name, role, status, email_verified_at,
+                created_at, count(*) OVER() AS total_count
+           FROM users
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.post(
+    '/admin/users',
+    { ...guard, schema: { tags: ['admin'], summary: 'Create a user' } },
+    async (request) => {
+      const body = validate(userCreateSchema, request.body);
+      const created = await one(
+        `INSERT INTO users (email, password_hash, full_name, role, status)
+         VALUES ($1, crypt($2, gen_salt('bf')), $3, $4, 'ACTIVE')
+         RETURNING user_id, email, full_name, role, status, created_at`,
+        [body.email, body.password, body.fullName ?? null, body.role],
+      );
+      return created;
+    },
+  );
+
+  app.patch(
+    '/admin/users/:userId/status',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change a user status' } },
+    async (request) => {
+      const { userId } = validate(userIdParam, request.params);
+      const body = validate(userStatusSchema, request.body);
+      const updated = await one(
+        `UPDATE users SET status = $1, updated_at = now()
+          WHERE user_id = $2 AND deleted_at IS NULL
+          RETURNING user_id, email, full_name, role, status, updated_at`,
+        [body.status, userId],
+      );
+      if (!updated) throw AppError.notFound('User not found');
+      return updated;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Merchants
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/merchants',
+    { ...guard, schema: { tags: ['admin'], summary: 'List merchant profiles' } },
+    async () => {
+      const result = await query(
+        `SELECT me.merchant_id, me.user_id, me.merchant_name, me.phone_number,
+                me.identity_status, me.status, u.email, u.full_name,
+                (SELECT count(*) FROM store_merchants sm
+                  WHERE sm.merchant_id = me.merchant_id AND sm.end_at IS NULL) AS store_count
+           FROM merchants me
+           JOIN users u ON u.user_id = me.user_id
+          ORDER BY me.merchant_name`,
+      );
+      return { data: result.rows };
+    },
+  );
+
+  app.post(
+    '/admin/merchants',
+    { ...guard, schema: { tags: ['admin'], summary: 'Create a merchant profile for a user' } },
+    async (request) => {
+      const body = validate(merchanteCreateSchema, request.body);
+      const created = await one(
+        `INSERT INTO merchants (user_id, merchant_name, phone_number, identity_status, status)
+         VALUES ($1, $2, $3, $4, 'ACTIVE')
+         RETURNING *`,
+        [body.userId, body.merchantName, body.phoneNumber ?? null, body.identityStatus],
+      );
+      return created;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Stores
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/stores',
+    { ...guard, schema: { tags: ['admin'], summary: 'List stores with subscription state' } },
+    async (request) => {
+      const filters = validate(storeListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['s.deleted_at IS NULL'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`s.status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(`s.store_name ILIKE $${params.length}`);
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT s.store_id, s.store_name, s.slug, s.status, s.market_id,
+                m.name AS market_name, u.unit_code, s.created_at, s.published_at,
+                (SELECT count(*) FROM products p
+                  WHERE p.store_id = s.store_id AND p.deleted_at IS NULL) AS product_count,
+                (SELECT ss.status FROM store_subscriptions ss
+                  WHERE ss.store_id = s.store_id
+                  ORDER BY ss.start_at DESC LIMIT 1) AS subscription_status,
+                count(*) OVER() AS total_count
+           FROM stores s
+           JOIN markets m ON m.market_id = s.market_id
+           LEFT JOIN market_units u ON u.unit_id = s.unit_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY s.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.post(
+    '/admin/stores',
+    { ...guard, schema: { tags: ['admin'], summary: 'Create a store and optionally assign a merchant' } },
+    async (request) => {
+      const body = validate(storeCreateSchema, request.body);
+      const baseSlug = slugify(body.slug ?? body.storeName);
+
+      const storeId = await withTransaction(async (client) => {
+        let created: { store_id: string } | null = null;
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const candidate = uniqueSlug(baseSlug, attempt);
+          try {
+            const inserted = await client.query<{ store_id: string }>(
+              `INSERT INTO stores
+                  (market_id, unit_id, store_name, slug, description, status, published_at)
+               VALUES ($1, $2, $3, $4, $5, $6,
+                       CASE WHEN $6 = 'ACTIVE' THEN now() ELSE NULL END)
+               RETURNING store_id`,
+              [
+                body.marketId,
+                body.unitId ?? null,
+                body.storeName,
+                candidate,
+                body.description ?? null,
+                body.status,
+              ],
+            );
+            created = inserted.rows[0]!;
+            break;
+          } catch (error) {
+            if ((error as { code?: string }).code === '23505') continue;
+            throw error;
+          }
+        }
+        if (!created) throw AppError.conflict('Could not allocate a unique store slug');
+
+        if (body.merchantId) {
+          await client.query(
+            `INSERT INTO store_merchants (store_id, merchant_id, role, is_primary)
+             VALUES ($1, $2, 'OWNER', TRUE)`,
+            [created.store_id, body.merchantId],
+          );
+        }
+        return created.store_id;
+      });
+
+      const store = await one(
+        `SELECT s.*, m.name AS market_name, u.unit_code
+           FROM stores s
+           JOIN markets m ON m.market_id = s.market_id
+           LEFT JOIN market_units u ON u.unit_id = s.unit_id
+          WHERE s.store_id = $1`,
+        [storeId],
+      );
+      return store;
+    },
+  );
+
+  app.patch(
+    '/admin/stores/:storeId/status',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change a store status' } },
+    async (request) => {
+      const { storeId } = validate(storeIdParam, request.params);
+      const body = validate(
+        z.object({ status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']) }),
+        request.body,
+      );
+      const updated = await one(
+        `UPDATE stores
+            SET status = $1,
+                published_at = CASE WHEN $1 = 'ACTIVE' THEN COALESCE(published_at, now())
+                                    ELSE published_at END,
+                updated_at = now()
+          WHERE store_id = $2 AND deleted_at IS NULL
+          RETURNING *`,
+        [body.status, storeId],
+      );
+      if (!updated) throw AppError.notFound('Store not found');
+      return updated;
+    },
+  );
+}

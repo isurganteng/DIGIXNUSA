@@ -1,0 +1,105 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from './app.js';
+import { closePool } from './db.js';
+
+let app: FastifyInstance;
+let token: string;
+
+before(async () => {
+  app = await buildApp();
+});
+
+after(async () => {
+  await app.close();
+  await closePool();
+});
+
+test('health check reports ok', async () => {
+  const response = await app.inject({ method: 'GET', url: '/health' });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.equal(body.status, 'ok');
+  assert.equal(body.version, '1.2.0');
+});
+
+test('login rejects invalid credentials', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'wrong-password' },
+  });
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.json().error, 'UNAUTHORIZED');
+});
+
+test('login returns a JWT for the seeded merchant', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'merchant@digixnusa.id', password: 'Merchant#12345' },
+  });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.ok(body.token);
+  assert.equal(body.user.role, 'MERCHANT');
+  token = body.token;
+});
+
+test('catalog lists published products', async () => {
+  const response = await app.inject({ method: 'GET', url: '/api/v1/catalog/products?limit=5' });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.ok(Array.isArray(body.data));
+  assert.equal(body.meta.limit, 5);
+});
+
+test('catalog exposes product detail with prices', async () => {
+  const list = await app.inject({ method: 'GET', url: '/api/v1/catalog/products?limit=1' });
+  const productId = list.json().data[0]?.product_id;
+  assert.ok(productId, 'seed data must contain at least one active product');
+
+  const response = await app.inject({ method: 'GET', url: `/api/v1/catalog/products/${productId}` });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.ok(Array.isArray(body.prices));
+  assert.ok(body.prices.length > 0);
+});
+
+test('catalog market map returns polygon geometry', async () => {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/catalog/markets/pasar-digital-nusantara/map',
+  });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  const unit = body.floors?.[0]?.units?.[0];
+  assert.ok(unit?.geometry, 'expected a kiosk polygon in the demo map');
+});
+
+test('merchant endpoints require authentication', async () => {
+  const response = await app.inject({ method: 'GET', url: '/api/v1/merchant/stores' });
+  assert.equal(response.statusCode, 401);
+});
+
+test('merchant sees its own store', async () => {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/merchant/stores',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.ok(Array.isArray(body.data));
+  assert.ok(body.data.length >= 1);
+});
+
+test('merchant cannot access admin endpoints', async () => {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/admin/users',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 403);
+});

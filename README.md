@@ -30,6 +30,15 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 ├─ scripts/
 │  ├─ setup.ps1                      # buat DB + apply seluruh schema + verify
 │  └─ test-constraints.ps1           # jalankan regression test
+├─ api/                              # backend API (Fastify + TypeScript)
+│  ├─ src/
+│  │  ├─ routes/                     # auth, catalog, merchant, admin
+│  │  ├─ plugins/auth.ts             # decorator JWT + role guard
+│  │  ├─ lib/                        # akses toko, validasi, slug
+│  │  ├─ app.ts / server.ts
+│  │  └─ app.test.ts
+│  ├─ .env.example
+│  └─ README.md                      # daftar endpoint & contoh request
 └─ docs/
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.1.docx
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.2.docx
@@ -77,6 +86,20 @@ Hasil akhir:
 postgresql://postgres@localhost:5432/digixnusa
 ```
 
+### Menjalankan API
+
+```powershell
+cd api
+Copy-Item .env.example .env     # sesuaikan DATABASE_URL & JWT_SECRET
+npm install
+npm run dev                     # http://localhost:3000
+```
+
+- Swagger UI: <http://localhost:3000/docs>
+- Health check: `GET /health`
+- Integration test: `npm test`
+- Dokumentasi endpoint lengkap: [`api/README.md`](api/README.md)
+
 ### Akun demo (WAJIB diganti sebelum produksi)
 
 | Role | Email | Password |
@@ -100,6 +123,25 @@ postgresql://postgres@localhost:5432/digixnusa
 | Ordering channels | `ordering_channels`, `service_operators`, `market_service_operators`, `store_ordering_channels` |
 | Catalog subscription | `service_packages`, `store_subscriptions`, `subscription_invoices` |
 | Internet subscription | `internet_service_packages`, `store_internet_subscriptions`, `internet_subscription_invoices`, `store_internet_services` |
+
+---
+
+## API MVP
+
+Backend di `api/` mencakup:
+
+| Area | Endpoint |
+|---|---|
+| Auth | `POST /auth/login`, `GET /auth/me` |
+| Katalog publik | kategori, market + denah polygon, toko, produk, harga, rating |
+| Merchant | toko, produk, gambar, harga, riwayat harga, kanal pemesanan |
+| Admin | user, merchant, toko, status |
+
+- JWT + role guard (`ADMIN`, `MERCHANT`, `VISITOR`, `OPERATOR`).
+- Merchant hanya bisa mengubah toko tempat ia terdaftar aktif.
+- Semua perubahan harga otomatis masuk `product_price_history`.
+- Validasi input Zod; error database dipetakan ke HTTP 409/422.
+- OpenAPI tersedia di `/docs`.
 
 ---
 
