@@ -46,6 +46,12 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  │  └─ lib/                        # API client + auth context
 │  ├─ .env.example
 │  └─ README.md
+├─ web/                              # katalog publik (Next.js App Router)
+│  ├─ src/app/                       # beranda, produk, toko, pasar + denah
+│  ├─ src/components/                # header, footer, kartu, floor map
+│  ├─ src/lib/                       # API client & format
+│  ├─ .env.example
+│  └─ README.md
 └─ docs/
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.1.docx
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.2.docx
@@ -120,6 +126,20 @@ Login: `admin@digixnusa.id` / `Admin#12345`
 - Dashboard, toko, pengguna, merchant, dan pasar
 - Panduan lengkap: [`admin/README.md`](admin/README.md)
 
+### Menjalankan katalog publik
+
+```powershell
+cd web
+Copy-Item .env.example .env.local
+npm install
+npm run dev                     # http://localhost:3001
+```
+
+- Beranda, pencarian produk/toko, detail produk, profil toko
+- Denah pasar interaktif (polygon kios)
+- Tombol WhatsApp / Jastip / marketplace
+- Panduan lengkap: [`web/README.md`](web/README.md)
+
 ### Akun demo (WAJIB diganti sebelum produksi)
 
 | Role | Email | Password |
@@ -177,6 +197,19 @@ Aplikasi `admin/` (React + Vite) menyediakan:
 
 Tampilan responsive (desktop & mobile) dan sudah diuji end-to-end dengan
 browser headless tanpa error console.
+
+## Katalog publik
+
+Aplikasi `web/` (Next.js App Router) untuk pengunjung:
+
+- Beranda dengan pencarian, kategori, pasar, toko, dan produk terbaru.
+- Pencarian produk dengan filter kategori/pasar + pagination.
+- Detail produk: harga retail/promo/grosir, deskripsi, rating, produk terkait.
+- Profil toko + seluruh produk dan kanal pemesanan.
+- Denah pasar interaktif: polygon kios dari PostGIS, warna status unit,
+  panel detail unit (kode, tipe, luas).
+- Tombol redirect ke WhatsApp toko, operator Jastip, atau marketplace.
+- Metadata SEO per halaman (produk, toko, pasar) + Open Graph.
 
 ---
 

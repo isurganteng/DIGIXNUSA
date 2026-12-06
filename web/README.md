@@ -1,0 +1,99 @@
+# DIGIXNUSA Public Catalog
+
+Website katalog publik DIGIXNUSA v1.2. Pengunjung dapat mencari produk dan
+toko, melihat harga, membuka denah kios, lalu diarahkan ke WhatsApp toko atau
+operator Jastip.
+
+- **Stack**: Next.js 16 (App Router) + React 19 + TypeScript
+- **Data**: API Fastify (`api/`) — server-side fetch, tanpa akses DB langsung
+- **SEO**: metadata per halaman (produk/toko/pasar), Open Graph, sitemap-ready
+
+## Menjalankan
+
+```powershell
+# 1. Database + seed
+.\scripts\setup.ps1 -PgPassword isur123
+
+# 2. API (terminal 1)
+cd api
+npm run dev            # http://localhost:3000
+
+# 3. Public catalog (terminal 2)
+cd web
+Copy-Item .env.example .env.local
+npm install
+npm run dev            # http://localhost:3001
+```
+
+Konfigurasi `.env.local`:
+
+```env
+API_URL=http://127.0.0.1:3000
+NEXT_PUBLIC_SITE_URL=http://localhost:3001
+```
+
+> `.env.local` tidak di-commit. Untuk produksi, set `API_URL` ke URL API publik
+> dan `NEXT_PUBLIC_SITE_URL` ke domain katalog.
+
+## Halaman
+
+| Route | Isi |
+|---|---|
+| `/` | Hero + pencarian, kategori, pasar, toko, produk terbaru, CTA merchant |
+| `/products` | Pencarian + filter kategori/pasar + pagination |
+| `/products/[productId]` | Detail produk: harga retail/promo/grosir, deskripsi, rating, kanal pemesanan, produk terkait |
+| `/stores` | Direktori toko + filter pasar + pagination |
+| `/stores/[slug]` | Profil toko: info kios, kanal pemesanan, semua produk |
+| `/markets` | Direktori pasar aktif |
+| `/markets/[slug]` | Denah lantai interaktif (polygon PostGIS) + daftar unit |
+
+Fitur denah:
+
+- Polygon kios dirender sebagai SVG dari `ST_AsGeoJSON` (SRID 0 / kartesian).
+- Warna unit: tersedia / terisi / tidak aktif.
+- Klik unit untuk melihat kode, tipe, luas, dan status.
+
+## Kanal pemesanan
+
+Tombol pada detail produk/toko berasal dari `store_ordering_channels`:
+
+| route_type | Tampilan |
+|---|---|
+| `DIRECT_TO_STORE` | “Hubungi via WhatsApp” |
+| `OPERATOR_JASTIP` | “Pesan via Jastip” |
+| Marketplace | “Buka Shopee/Tokopedia/MARKETARA” |
+
+Katalog **tidak** memproses pembayaran atau pesanan. Semua transaksi terjadi di
+kanal eksternal masing-masing toko.
+
+## Script
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Dev server port 3001 |
+| `npm run build` | Production build |
+| `npm start` | Jalankan hasil build port 3001 |
+| `npm run typecheck` | Type check |
+
+## Deployment
+
+```powershell
+npm run build
+npm start
+```
+
+Atau deploy ke Vercel/Node hosting dengan env:
+
+- `API_URL` — URL API yang dapat diakses server katalog.
+- `NEXT_PUBLIC_SITE_URL` — URL publik website.
+
+Pastikan `CORS_ORIGIN` di API mengizinkan origin katalog bila ada request
+browser langsung (saat ini seluruh data diambil server-side).
+
+## Catatan
+
+- Gambar produk toko belum tersedia di storage; kartu memakai placeholder
+  inisial dengan warna kategori agar tetap rapi. Ketika upload gambar siap,
+  komponen `ProductCard` dan `detail-media` dapat memakai `image_url`.
+- Halaman bersifat dinamis (`force-dynamic`) supaya perubahan harga/stok dari
+  dashboard langsung terlihat.
