@@ -159,6 +159,10 @@ Invoke-RestMethod http://localhost:3000/api/v1/merchant/products -Method Post `
 | GET | `/admin/stores?status=&q=` | daftar toko + status langganan |
 | POST | `/admin/stores` | buat toko (+ assign merchant) |
 | PATCH | `/admin/stores/:storeId/status` | ubah status toko |
+| GET | `/admin/reviews?status=&q=` | daftar ulasan untuk moderasi |
+| PATCH | `/admin/reviews/:reviewId/moderate` | setujui/tolak ulasan + catatan |
+| GET | `/admin/purchase-verifications?status=&q=` | daftar bukti pembelian |
+| PATCH | `/admin/purchase-verifications/:verificationId` | VERIFIED / REJECTED |
 
 ## Format response
 

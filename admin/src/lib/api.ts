@@ -91,6 +91,7 @@ export interface AdminStats {
   markets: { total: number; active: number };
   merchants: { total: number; verified: number; pending: number };
   reviews: { pending: number; approved: number };
+  verifications: { pending: number; verified: number };
   subscriptions: { catalogActive: number; internetActive: number };
   recentStores: Array<{
     store_id: string;
@@ -274,6 +275,48 @@ export interface MerchantProductDetail extends MerchantProductRow {
   priceHistory: PriceHistoryRow[];
 }
 
+export interface ReviewRow {
+  review_id: string;
+  rating: number;
+  review_text: string | null;
+  moderation_status: string;
+  moderation_notes: string | null;
+  moderated_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  user_id: string;
+  email: string;
+  full_name: string | null;
+  store_id: string | null;
+  store_name: string | null;
+  store_slug: string | null;
+  product_id: string | null;
+  product_name: string | null;
+  verification_id: string;
+  verification_status: string;
+}
+
+export interface VerificationRow {
+  verification_id: string;
+  external_order_ref: string | null;
+  verification_method: string;
+  proof_reference: string | null;
+  verification_status: string;
+  verified_at: string | null;
+  created_at: string;
+  user_id: string;
+  email: string;
+  full_name: string | null;
+  store_id: string;
+  store_name: string;
+  store_slug: string;
+  product_id: string | null;
+  product_name: string | null;
+  channel_name: string;
+  channel_type: string;
+  verified_by_email: string | null;
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: { email, password } }),
@@ -432,6 +475,38 @@ export const api = {
       `/api/v1/merchant/products/${productId}/price-history`,
       { token },
     ),
+
+  reviews: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) => request<Paginated<ReviewRow>>(`/api/v1/admin/reviews${qs(params)}`, { token }),
+
+  moderateReview: (
+    token: string,
+    reviewId: string,
+    body: { status: string; notes?: string },
+  ) =>
+    request(`/api/v1/admin/reviews/${reviewId}/moderate`, {
+      method: 'PATCH',
+      token,
+      body,
+    }),
+
+  verifications: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<VerificationRow>>(
+      `/api/v1/admin/purchase-verifications${qs(params)}`,
+      { token },
+    ),
+
+  updateVerification: (token: string, verificationId: string, status: string) =>
+    request(`/api/v1/admin/purchase-verifications/${verificationId}`, {
+      method: 'PATCH',
+      token,
+      body: { status },
+    }),
 
   markets: () => request<{ data: MarketRow[] }>('/api/v1/catalog/markets'),
 };

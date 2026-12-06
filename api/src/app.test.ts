@@ -120,6 +120,26 @@ test('merchant can read managed stores and routing master data', async () => {
   assert.ok(Array.isArray(operators.json().data));
 });
 
+test('admin can list reviews and purchase verifications', async () => {
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'Admin#12345' },
+  });
+  const adminToken = login.json().token as string;
+  const headers = { authorization: `Bearer ${adminToken}` };
+
+  const [reviews, verifications] = await Promise.all([
+    app.inject({ method: 'GET', url: '/api/v1/admin/reviews', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/admin/purchase-verifications', headers }),
+  ]);
+
+  assert.equal(reviews.statusCode, 200);
+  assert.ok(reviews.json().data.length >= 2);
+  assert.equal(verifications.statusCode, 200);
+  assert.ok(verifications.json().data.length >= 3);
+});
+
 test('admin dashboard stats summarize catalog data', async () => {
   const login = await app.inject({
     method: 'POST',

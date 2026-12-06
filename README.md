@@ -196,11 +196,14 @@ Aplikasi `admin/` (React + Vite) dipakai oleh dua role:
 
 **Admin**
 - Ringkasan statistik: pengguna, toko, produk, pasar, merchant, ulasan,
-  serta langganan katalog dan internet.
+  verifikasi pembelian, serta langganan katalog dan internet.
 - Manajemen toko (pencarian, filter, ubah status publikasi).
 - Manajemen pengguna (filter role/status, tambah akun, ubah status).
 - Manajemen merchant (verifikasi identitas, tambah profil).
 - Direktori pasar aktif.
+- Moderasi ulasan: setujui/tolak + catatan; hanya ulasan **VERIFIED +
+  APPROVED** yang tayang.
+- Verifikasi pembelian: periksa bukti/ref order, tandai VERIFIED atau REJECTED.
 
 **Merchant**
 - Ringkasan toko dan produk terbaru.

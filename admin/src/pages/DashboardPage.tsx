@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   Building2,
+  ClipboardCheck,
   CreditCard,
   Handshake,
   Package,
@@ -190,6 +191,15 @@ export function DashboardPage() {
                     <strong>{formatNumber(stats.reviews.pending)} ulasan menunggu moderasi</strong>
                     <span>{formatNumber(stats.reviews.approved)} ulasan sudah tayang</span>
                   </div>
+                  <Link to="/reviews" className="btn btn-ghost btn-sm">Moderasi</Link>
+                </li>
+                <li>
+                  <span className="attention-icon amber"><ClipboardCheck size={18} /></span>
+                  <div>
+                    <strong>{formatNumber(stats.verifications.pending)} verifikasi pembelian pending</strong>
+                    <span>{formatNumber(stats.verifications.verified)} sudah terverifikasi</span>
+                  </div>
+                  <Link to="/verifications" className="btn btn-ghost btn-sm">Periksa</Link>
                 </li>
                 <li>
                   <span className="attention-icon teal"><CreditCard size={18} /></span>

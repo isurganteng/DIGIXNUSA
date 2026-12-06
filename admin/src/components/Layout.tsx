@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
+  ClipboardCheck,
   Handshake,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
+  Star,
   Store,
   Users,
   X,
@@ -20,6 +22,8 @@ const ADMIN_NAV = [
   { to: '/users', label: 'Pengguna', icon: Users },
   { to: '/merchants', label: 'Merchant', icon: Handshake },
   { to: '/markets', label: 'Pasar', icon: Building2 },
+  { to: '/reviews', label: 'Ulasan', icon: Star },
+  { to: '/verifications', label: 'Verifikasi', icon: ClipboardCheck },
 ];
 
 const MERCHANT_NAV = [

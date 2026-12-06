@@ -54,6 +54,32 @@ const storeListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+const reviewIdParam = z.object({ reviewId: z.string().regex(uuidPattern) });
+const verificationIdParam = z.object({ verificationId: z.string().regex(uuidPattern) });
+
+const moderationSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED']),
+  notes: z.string().trim().max(2000).nullish(),
+});
+
+const reviewListQuery = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+});
+
+const verificationListQuery = z.object({
+  status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+});
+
+const verificationActionSchema = z.object({
+  status: z.enum(['VERIFIED', 'REJECTED']),
+});
+
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
   const guard = { preHandler: [app.requireRole('ADMIN')] };
 
@@ -84,6 +110,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
             (SELECT count(*) FROM merchants WHERE identity_status = 'PENDING')              AS merchants_pending,
             (SELECT count(*) FROM reviews WHERE moderation_status = 'PENDING')              AS reviews_pending,
             (SELECT count(*) FROM reviews WHERE moderation_status = 'APPROVED')             AS reviews_approved,
+            (SELECT count(*) FROM purchase_verifications WHERE verification_status = 'PENDING') AS verifications_pending,
+            (SELECT count(*) FROM purchase_verifications WHERE verification_status = 'VERIFIED') AS verifications_verified,
             (SELECT count(*) FROM store_subscriptions WHERE status = 'ACTIVE')              AS catalog_subscriptions_active,
             (SELECT count(*) FROM store_internet_subscriptions WHERE status = 'ACTIVE')     AS internet_subscriptions_active`,
       );
@@ -135,6 +163,10 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
           pending: n('reviews_pending'),
           approved: n('reviews_approved'),
         },
+        verifications: {
+          pending: n('verifications_pending'),
+          verified: n('verifications_verified'),
+        },
         subscriptions: {
           catalogActive: n('catalog_subscriptions_active'),
           internetActive: n('internet_subscriptions_active'),
@@ -145,6 +177,167 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
+
+  // -------------------------------------------------------------------------
+  // Review moderation
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/reviews',
+    { ...guard, schema: { tags: ['admin'], summary: 'List reviews for moderation' } },
+    async (request) => {
+      const filters = validate(reviewListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`r.moderation_status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(r.review_text ILIKE $${params.length}
+            OR u.email ILIKE $${params.length}
+            OR u.full_name ILIKE $${params.length}
+            OR s.store_name ILIKE $${params.length}
+            OR p.product_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT r.review_id, r.rating, r.review_text, r.moderation_status,
+                r.moderation_notes, r.moderated_at, r.published_at, r.created_at,
+                r.user_id, u.email, u.full_name,
+                r.store_id, s.store_name, s.slug AS store_slug,
+                r.product_id, p.product_name,
+                r.verification_id, pv.verification_status,
+                count(*) OVER() AS total_count
+           FROM reviews r
+           JOIN users u ON u.user_id = r.user_id
+           JOIN purchase_verifications pv ON pv.verification_id = r.verification_id
+           LEFT JOIN stores s ON s.store_id = r.store_id
+           LEFT JOIN products p ON p.product_id = r.product_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN r.moderation_status = 'PENDING' THEN 0 ELSE 1 END,
+                   r.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.patch(
+    '/admin/reviews/:reviewId/moderate',
+    { ...guard, schema: { tags: ['admin'], summary: 'Approve or reject a review' } },
+    async (request) => {
+      const { reviewId } = validate(reviewIdParam, request.params);
+      const body = validate(moderationSchema, request.body);
+
+      const updated = await one(
+        `UPDATE reviews
+            SET moderation_status = $1,
+                moderation_notes = $2,
+                moderated_by = $3,
+                moderated_at = now(),
+                updated_at = now()
+          WHERE review_id = $4
+          RETURNING review_id, rating, moderation_status, moderation_notes,
+                    moderated_by, moderated_at, published_at`,
+        [body.status, body.notes ?? null, request.user.sub, reviewId],
+      );
+      if (!updated) throw AppError.notFound('Review not found');
+      return updated;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Purchase verification
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/purchase-verifications',
+    { ...guard, schema: { tags: ['admin'], summary: 'List purchase verifications' } },
+    async (request) => {
+      const filters = validate(verificationListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`pv.verification_status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(pv.external_order_ref ILIKE $${params.length}
+            OR u.email ILIKE $${params.length}
+            OR u.full_name ILIKE $${params.length}
+            OR s.store_name ILIKE $${params.length}
+            OR p.product_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT pv.verification_id, pv.external_order_ref, pv.verification_method,
+                pv.proof_reference, pv.verification_status, pv.verified_at,
+                pv.created_at,
+                u.user_id, u.email, u.full_name,
+                s.store_id, s.store_name, s.slug AS store_slug,
+                p.product_id, p.product_name,
+                oc.channel_name, oc.channel_type,
+                v.email AS verified_by_email,
+                count(*) OVER() AS total_count
+           FROM purchase_verifications pv
+           JOIN users u ON u.user_id = pv.user_id
+           JOIN stores s ON s.store_id = pv.store_id
+           JOIN ordering_channels oc ON oc.channel_id = pv.channel_id
+           LEFT JOIN products p ON p.product_id = pv.product_id
+           LEFT JOIN users v ON v.user_id = pv.verified_by
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN pv.verification_status = 'PENDING' THEN 0 ELSE 1 END,
+                   pv.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.patch(
+    '/admin/purchase-verifications/:verificationId',
+    { ...guard, schema: { tags: ['admin'], summary: 'Verify or reject a purchase proof' } },
+    async (request) => {
+      const { verificationId } = validate(verificationIdParam, request.params);
+      const body = validate(verificationActionSchema, request.body);
+
+      const updated = await one(
+        `UPDATE purchase_verifications
+            SET verification_status = $1,
+                verified_by = $2,
+                verified_at = now(),
+                updated_at = now()
+          WHERE verification_id = $3
+          RETURNING verification_id, verification_status, verified_by, verified_at`,
+        [body.status, request.user.sub, verificationId],
+      );
+      if (!updated) throw AppError.notFound('Purchase verification not found');
+      return updated;
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Users

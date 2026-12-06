@@ -42,6 +42,8 @@ Login otomatis mengarahkan ke dashboard sesuai role:
 | `/users` | Pengguna, filter role/status, tambah akun, ubah status |
 | `/merchants` | Profil merchant, status verifikasi, tambah merchant |
 | `/markets` | Direktori pasar aktif |
+| `/reviews` | Moderasi ulasan: setujui/tolak, catatan moderasi |
+| `/verifications` | Verifikasi pembelian: periksa bukti, VERIFIED/REJECTED |
 
 ## Halaman Merchant
 
