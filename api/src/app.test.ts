@@ -103,3 +103,26 @@ test('merchant cannot access admin endpoints', async () => {
   });
   assert.equal(response.statusCode, 403);
 });
+
+test('admin dashboard stats summarize catalog data', async () => {
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'Admin#12345' },
+  });
+  assert.equal(login.statusCode, 200);
+  const adminToken = login.json().token as string;
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/admin/stats',
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(response.statusCode, 200);
+  const body = response.json();
+  assert.ok(body.users.total >= 3);
+  assert.ok(body.stores.total >= 1);
+  assert.ok(body.products.total >= 2);
+  assert.ok(Array.isArray(body.recentStores));
+  assert.ok(Array.isArray(body.recentUsers));
+});

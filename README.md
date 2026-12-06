@@ -39,6 +39,13 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  │  └─ app.test.ts
 │  ├─ .env.example
 │  └─ README.md                      # daftar endpoint & contoh request
+├─ admin/                            # dashboard admin (React + Vite)
+│  ├─ src/
+│  │  ├─ pages/                      # login, dashboard, toko, pengguna, merchant, pasar
+│  │  ├─ components/                 # layout, tabel, modal, toast
+│  │  └─ lib/                        # API client + auth context
+│  ├─ .env.example
+│  └─ README.md
 └─ docs/
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.1.docx
    ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.2.docx
@@ -100,6 +107,19 @@ npm run dev                     # http://localhost:3000
 - Integration test: `npm test`
 - Dokumentasi endpoint lengkap: [`api/README.md`](api/README.md)
 
+### Menjalankan dashboard admin
+
+```powershell
+cd admin
+npm install
+npm run dev                     # http://localhost:5173
+```
+
+Login: `admin@digixnusa.id` / `Admin#12345`
+
+- Dashboard, toko, pengguna, merchant, dan pasar
+- Panduan lengkap: [`admin/README.md`](admin/README.md)
+
 ### Akun demo (WAJIB diganti sebelum produksi)
 
 | Role | Email | Password |
@@ -135,13 +155,28 @@ Backend di `api/` mencakup:
 | Auth | `POST /auth/login`, `GET /auth/me` |
 | Katalog publik | kategori, market + denah polygon, toko, produk, harga, rating |
 | Merchant | toko, produk, gambar, harga, riwayat harga, kanal pemesanan |
-| Admin | user, merchant, toko, status |
+| Admin | user, merchant, toko, status, statistik dashboard |
 
 - JWT + role guard (`ADMIN`, `MERCHANT`, `VISITOR`, `OPERATOR`).
 - Merchant hanya bisa mengubah toko tempat ia terdaftar aktif.
 - Semua perubahan harga otomatis masuk `product_price_history`.
 - Validasi input Zod; error database dipetakan ke HTTP 409/422.
 - OpenAPI tersedia di `/docs`.
+
+## Admin dashboard
+
+Aplikasi `admin/` (React + Vite) menyediakan:
+
+- Halaman login khusus administrator.
+- Ringkasan statistik: pengguna, toko, produk, pasar, merchant, ulasan,
+  serta langganan katalog dan internet.
+- Manajemen toko (pencarian, filter, ubah status publikasi).
+- Manajemen pengguna (filter role/status, tambah akun, ubah status).
+- Manajemen merchant (verifikasi identitas, tambah profil).
+- Direktori pasar aktif.
+
+Tampilan responsive (desktop & mobile) dan sudah diuji end-to-end dengan
+browser headless tanpa error console.
 
 ---
 

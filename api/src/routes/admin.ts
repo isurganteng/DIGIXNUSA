@@ -58,6 +58,95 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   const guard = { preHandler: [app.requireRole('ADMIN')] };
 
   // -------------------------------------------------------------------------
+  // Dashboard summary
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/stats',
+    { ...guard, schema: { tags: ['admin'], summary: 'Dashboard counters and recent activity' } },
+    async () => {
+      const counts = await one<Record<string, string>>(
+        `SELECT
+            (SELECT count(*) FROM users WHERE deleted_at IS NULL)                          AS users_total,
+            (SELECT count(*) FROM users WHERE deleted_at IS NULL AND role = 'ADMIN')       AS users_admins,
+            (SELECT count(*) FROM users WHERE deleted_at IS NULL AND role = 'MERCHANT')    AS users_merchants,
+            (SELECT count(*) FROM users WHERE deleted_at IS NULL AND role = 'VISITOR')     AS users_visitors,
+            (SELECT count(*) FROM users WHERE deleted_at IS NULL AND role = 'OPERATOR')    AS users_operators,
+            (SELECT count(*) FROM stores WHERE deleted_at IS NULL)                          AS stores_total,
+            (SELECT count(*) FROM stores WHERE deleted_at IS NULL AND status = 'ACTIVE')    AS stores_active,
+            (SELECT count(*) FROM stores WHERE deleted_at IS NULL AND status = 'DRAFT')     AS stores_draft,
+            (SELECT count(*) FROM stores WHERE deleted_at IS NULL AND status = 'SUSPENDED') AS stores_suspended,
+            (SELECT count(*) FROM products WHERE deleted_at IS NULL)                        AS products_total,
+            (SELECT count(*) FROM products WHERE deleted_at IS NULL AND status = 'ACTIVE')  AS products_active,
+            (SELECT count(*) FROM markets WHERE deleted_at IS NULL)                         AS markets_total,
+            (SELECT count(*) FROM markets WHERE deleted_at IS NULL AND status = 'ACTIVE')   AS markets_active,
+            (SELECT count(*) FROM merchants)                                                AS merchants_total,
+            (SELECT count(*) FROM merchants WHERE identity_status = 'VERIFIED')             AS merchants_verified,
+            (SELECT count(*) FROM merchants WHERE identity_status = 'PENDING')              AS merchants_pending,
+            (SELECT count(*) FROM reviews WHERE moderation_status = 'PENDING')              AS reviews_pending,
+            (SELECT count(*) FROM reviews WHERE moderation_status = 'APPROVED')             AS reviews_approved,
+            (SELECT count(*) FROM store_subscriptions WHERE status = 'ACTIVE')              AS catalog_subscriptions_active,
+            (SELECT count(*) FROM store_internet_subscriptions WHERE status = 'ACTIVE')     AS internet_subscriptions_active`,
+      );
+
+      const recentStores = await query(
+        `SELECT s.store_id, s.store_name, s.slug, s.status, s.created_at,
+                m.name AS market_name, u.unit_code,
+                (SELECT count(*) FROM products p
+                  WHERE p.store_id = s.store_id AND p.deleted_at IS NULL) AS product_count
+           FROM stores s
+           JOIN markets m ON m.market_id = s.market_id
+           LEFT JOIN market_units u ON u.unit_id = s.unit_id
+          WHERE s.deleted_at IS NULL
+          ORDER BY s.created_at DESC
+          LIMIT 5`,
+      );
+
+      const recentUsers = await query(
+        `SELECT user_id, email, full_name, role, status, created_at
+           FROM users
+          WHERE deleted_at IS NULL
+          ORDER BY created_at DESC
+          LIMIT 5`,
+      );
+
+      const n = (key: string) => Number(counts?.[key] ?? 0);
+      return {
+        users: {
+          total: n('users_total'),
+          admins: n('users_admins'),
+          merchants: n('users_merchants'),
+          visitors: n('users_visitors'),
+          operators: n('users_operators'),
+        },
+        stores: {
+          total: n('stores_total'),
+          active: n('stores_active'),
+          draft: n('stores_draft'),
+          suspended: n('stores_suspended'),
+        },
+        products: { total: n('products_total'), active: n('products_active') },
+        markets: { total: n('markets_total'), active: n('markets_active') },
+        merchants: {
+          total: n('merchants_total'),
+          verified: n('merchants_verified'),
+          pending: n('merchants_pending'),
+        },
+        reviews: {
+          pending: n('reviews_pending'),
+          approved: n('reviews_approved'),
+        },
+        subscriptions: {
+          catalogActive: n('catalog_subscriptions_active'),
+          internetActive: n('internet_subscriptions_active'),
+        },
+        recentStores: recentStores.rows,
+        recentUsers: recentUsers.rows,
+      };
+    },
+  );
+
+
+  // -------------------------------------------------------------------------
   // Users
   // -------------------------------------------------------------------------
   app.get(
