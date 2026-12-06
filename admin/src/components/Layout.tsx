@@ -3,11 +3,13 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
   ClipboardCheck,
+  CreditCard,
   Handshake,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
+  ReceiptText,
   Star,
   Store,
   Users,
@@ -24,6 +26,8 @@ const ADMIN_NAV = [
   { to: '/markets', label: 'Pasar', icon: Building2 },
   { to: '/reviews', label: 'Ulasan', icon: Star },
   { to: '/verifications', label: 'Verifikasi', icon: ClipboardCheck },
+  { to: '/subscriptions', label: 'Langganan', icon: CreditCard },
+  { to: '/invoices', label: 'Invoice', icon: ReceiptText },
 ];
 
 const MERCHANT_NAV = [

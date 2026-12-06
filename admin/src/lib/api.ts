@@ -92,6 +92,12 @@ export interface AdminStats {
   merchants: { total: number; verified: number; pending: number };
   reviews: { pending: number; approved: number };
   verifications: { pending: number; verified: number };
+  billing: {
+    catalogOutstanding: number;
+    catalogPaid: number;
+    internetOutstanding: number;
+    internetPaid: number;
+  };
   subscriptions: { catalogActive: number; internetActive: number };
   recentStores: Array<{
     store_id: string;
@@ -317,6 +323,46 @@ export interface VerificationRow {
   verified_by_email: string | null;
 }
 
+export interface SubscriptionRow {
+  subscription_id: string;
+  store_id: string;
+  store_name: string;
+  store_slug: string;
+  package_id: string;
+  package_name: string;
+  billing_period: string;
+  price: string | number;
+  status: string;
+  start_at: string;
+  end_at: string | null;
+  next_billing_at: string | null;
+  invoice_count: string | number;
+  outstanding_total: string | number;
+  service_count?: string | number;
+  bandwidth_down_mbps?: string | number;
+  bandwidth_up_mbps?: string | number;
+}
+
+export interface InvoiceRow {
+  invoice_id: string;
+  invoice_number: string;
+  amount: string | number;
+  tax_amount: string | number;
+  total_amount: string | number;
+  status: string;
+  issued_at: string | null;
+  due_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  subscription_id: string;
+  store_id: string;
+  store_name: string;
+  store_slug: string;
+  package_name: string;
+  billing_period: string;
+  invoice_type: 'CATALOG' | 'INTERNET';
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: { email, password } }),
@@ -503,6 +549,90 @@ export const api = {
 
   updateVerification: (token: string, verificationId: string, status: string) =>
     request(`/api/v1/admin/purchase-verifications/${verificationId}`, {
+      method: 'PATCH',
+      token,
+      body: { status },
+    }),
+
+  catalogSubscriptions: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<SubscriptionRow>>(
+      `/api/v1/admin/catalog-subscriptions${qs(params)}`,
+      { token },
+    ),
+
+  internetSubscriptions: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<SubscriptionRow>>(
+      `/api/v1/admin/internet-subscriptions${qs(params)}`,
+      { token },
+    ),
+
+  updateCatalogSubscription: (token: string, subscriptionId: string, status: string) =>
+    request(`/api/v1/admin/catalog-subscriptions/${subscriptionId}`, {
+      method: 'PATCH',
+      token,
+      body: { status },
+    }),
+
+  updateInternetSubscription: (token: string, subscriptionId: string, status: string) =>
+    request(`/api/v1/admin/internet-subscriptions/${subscriptionId}`, {
+      method: 'PATCH',
+      token,
+      body: { status },
+    }),
+
+  createCatalogInvoice: (
+    token: string,
+    subscriptionId: string,
+    body: Record<string, unknown>,
+  ) =>
+    request(`/api/v1/admin/catalog-subscriptions/${subscriptionId}/invoices`, {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  createInternetInvoice: (
+    token: string,
+    subscriptionId: string,
+    body: Record<string, unknown>,
+  ) =>
+    request(`/api/v1/admin/internet-subscriptions/${subscriptionId}/invoices`, {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  catalogInvoices: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<InvoiceRow>>(`/api/v1/admin/catalog-invoices${qs(params)}`, {
+      token,
+    }),
+
+  internetInvoices: (
+    token: string,
+    params: { status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<InvoiceRow>>(`/api/v1/admin/internet-invoices${qs(params)}`, {
+      token,
+    }),
+
+  updateCatalogInvoice: (token: string, invoiceId: string, status: string) =>
+    request(`/api/v1/admin/catalog-invoices/${invoiceId}`, {
+      method: 'PATCH',
+      token,
+      body: { status },
+    }),
+
+  updateInternetInvoice: (token: string, invoiceId: string, status: string) =>
+    request(`/api/v1/admin/internet-invoices/${invoiceId}`, {
       method: 'PATCH',
       token,
       body: { status },

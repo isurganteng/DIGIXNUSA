@@ -204,6 +204,9 @@ Aplikasi `admin/` (React + Vite) dipakai oleh dua role:
 - Moderasi ulasan: setujui/tolak + catatan; hanya ulasan **VERIFIED +
   APPROVED** yang tayang.
 - Verifikasi pembelian: periksa bukti/ref order, tandai VERIFIED atau REJECTED.
+- Langganan katalog & internet: ubah status dan terbitkan invoice terpisah.
+- Invoice: filter status, tandai lunas, atau void; total terbuka tampil di
+  dashboard.
 
 **Merchant**
 - Ringkasan toko dan produk terbaru.

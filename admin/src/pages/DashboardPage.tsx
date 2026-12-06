@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { ApiError, api, type AdminStats } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { formatDate, formatNumber, initials } from '../lib/format';
+import { formatCurrency, formatDate, formatNumber, initials } from '../lib/format';
 import { Badge, EmptyState, ErrorBanner, PageHeader, Spinner, useToast } from '../components/ui';
 
 function StatCard({
@@ -205,15 +205,21 @@ export function DashboardPage() {
                   <span className="attention-icon teal"><CreditCard size={18} /></span>
                   <div>
                     <strong>{formatNumber(stats.subscriptions.catalogActive)} langganan katalog aktif</strong>
-                    <span>Penagihan terpisah dari layanan internet</span>
+                    <span>
+                      Tagihan terbuka {formatCurrency(stats.billing.catalogOutstanding)}
+                    </span>
                   </div>
+                  <Link to="/subscriptions" className="btn btn-ghost btn-sm">Kelola</Link>
                 </li>
                 <li>
                   <span className="attention-icon sky"><Wifi size={18} /></span>
                   <div>
                     <strong>{formatNumber(stats.subscriptions.internetActive)} langganan internet aktif</strong>
-                    <span>Termasuk layanan terpasang</span>
+                    <span>
+                      Tagihan terbuka {formatCurrency(stats.billing.internetOutstanding)}
+                    </span>
                   </div>
+                  <Link to="/invoices" className="btn btn-ghost btn-sm">Invoice</Link>
                 </li>
               </ul>
             </div>

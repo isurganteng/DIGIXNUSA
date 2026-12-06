@@ -44,6 +44,8 @@ Login otomatis mengarahkan ke dashboard sesuai role:
 | `/markets` | Direktori pasar aktif |
 | `/reviews` | Moderasi ulasan: setujui/tolak, catatan moderasi |
 | `/verifications` | Verifikasi pembelian: periksa bukti, VERIFIED/REJECTED |
+| `/subscriptions` | Langganan katalog & internet, ubah status, terbitkan invoice |
+| `/invoices` | Invoice katalog & internet, tandai lunas / void |
 
 ## Halaman Merchant
 

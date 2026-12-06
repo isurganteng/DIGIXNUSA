@@ -80,6 +80,37 @@ const verificationActionSchema = z.object({
   status: z.enum(['VERIFIED', 'REJECTED']),
 });
 
+const subscriptionListQuery = z.object({
+  status: z.enum(['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELLED', 'EXPIRED']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const subscriptionStatusSchema = z.object({
+  status: z.enum(['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELLED', 'EXPIRED']),
+});
+
+const subscriptionIdParam = z.object({ subscriptionId: z.string().regex(uuidPattern) });
+const invoiceIdParam = z.object({ invoiceId: z.string().regex(uuidPattern) });
+
+const invoiceListQuery = z.object({
+  status: z.enum(['DRAFT', 'ISSUED', 'PAID', 'VOID', 'OVERDUE']).optional(),
+  q: z.string().trim().max(150).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const invoiceStatusSchema = z.object({
+  status: z.enum(['DRAFT', 'ISSUED', 'PAID', 'VOID', 'OVERDUE']),
+});
+
+const invoiceCreateSchema = z.object({
+  amount: z.number().nonnegative().optional(),
+  taxAmount: z.number().nonnegative().default(0),
+  dueAt: z.coerce.date().optional(),
+});
+
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
   const guard = { preHandler: [app.requireRole('ADMIN')] };
 
@@ -113,7 +144,15 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
             (SELECT count(*) FROM purchase_verifications WHERE verification_status = 'PENDING') AS verifications_pending,
             (SELECT count(*) FROM purchase_verifications WHERE verification_status = 'VERIFIED') AS verifications_verified,
             (SELECT count(*) FROM store_subscriptions WHERE status = 'ACTIVE')              AS catalog_subscriptions_active,
-            (SELECT count(*) FROM store_internet_subscriptions WHERE status = 'ACTIVE')     AS internet_subscriptions_active`,
+            (SELECT count(*) FROM store_internet_subscriptions WHERE status = 'ACTIVE')     AS internet_subscriptions_active,
+            (SELECT COALESCE(sum(total_amount), 0) FROM subscription_invoices
+              WHERE status IN ('ISSUED', 'OVERDUE'))                                        AS catalog_outstanding,
+            (SELECT COALESCE(sum(total_amount), 0) FROM subscription_invoices
+              WHERE status = 'PAID')                                                        AS catalog_paid,
+            (SELECT COALESCE(sum(total_amount), 0) FROM internet_subscription_invoices
+              WHERE status IN ('ISSUED', 'OVERDUE'))                                        AS internet_outstanding,
+            (SELECT COALESCE(sum(total_amount), 0) FROM internet_subscription_invoices
+              WHERE status = 'PAID')                                                        AS internet_paid`,
       );
 
       const recentStores = await query(
@@ -170,6 +209,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         subscriptions: {
           catalogActive: n('catalog_subscriptions_active'),
           internetActive: n('internet_subscriptions_active'),
+        },
+        billing: {
+          catalogOutstanding: n('catalog_outstanding'),
+          catalogPaid: n('catalog_paid'),
+          internetOutstanding: n('internet_outstanding'),
+          internetPaid: n('internet_paid'),
         },
         recentStores: recentStores.rows,
         recentUsers: recentUsers.rows,
@@ -335,6 +380,370 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         [body.status, request.user.sub, verificationId],
       );
       if (!updated) throw AppError.notFound('Purchase verification not found');
+      return updated;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Catalog subscriptions
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/catalog-subscriptions',
+    { ...guard, schema: { tags: ['admin'], summary: 'List catalog subscriptions' } },
+    async (request) => {
+      const filters = validate(subscriptionListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`ss.status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(s.store_name ILIKE $${params.length} OR sp.package_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT ss.subscription_id, ss.store_id, s.store_name, s.slug AS store_slug,
+                sp.package_id, sp.package_name, sp.billing_period, sp.price,
+                ss.status, ss.start_at, ss.end_at, ss.next_billing_at,
+                (SELECT count(*) FROM subscription_invoices i
+                  WHERE i.subscription_id = ss.subscription_id) AS invoice_count,
+                (SELECT COALESCE(sum(i.total_amount), 0) FROM subscription_invoices i
+                  WHERE i.subscription_id = ss.subscription_id
+                    AND i.status IN ('ISSUED', 'OVERDUE')) AS outstanding_total,
+                count(*) OVER() AS total_count
+           FROM store_subscriptions ss
+           JOIN stores s ON s.store_id = ss.store_id
+           JOIN service_packages sp ON sp.package_id = ss.package_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN ss.status = 'ACTIVE' THEN 0 ELSE 1 END, ss.start_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.patch(
+    '/admin/catalog-subscriptions/:subscriptionId',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change catalog subscription status' } },
+    async (request) => {
+      const { subscriptionId } = validate(subscriptionIdParam, request.params);
+      const body = validate(subscriptionStatusSchema, request.body);
+      const updated = await one(
+        `UPDATE store_subscriptions
+            SET status = $1, updated_at = now()
+          WHERE subscription_id = $2
+          RETURNING subscription_id, status, start_at, end_at, next_billing_at`,
+        [body.status, subscriptionId],
+      );
+      if (!updated) throw AppError.notFound('Catalog subscription not found');
+      return updated;
+    },
+  );
+
+  app.post(
+    '/admin/catalog-subscriptions/:subscriptionId/invoices',
+    { ...guard, schema: { tags: ['admin'], summary: 'Issue a catalog invoice' } },
+    async (request) => {
+      const { subscriptionId } = validate(subscriptionIdParam, request.params);
+      const body = validate(invoiceCreateSchema, request.body);
+
+      const subscription = await one<{ package_price: string }>(
+        `SELECT sp.price AS package_price
+           FROM store_subscriptions ss
+           JOIN service_packages sp ON sp.package_id = ss.package_id
+          WHERE ss.subscription_id = $1`,
+        [subscriptionId],
+      );
+      if (!subscription) throw AppError.notFound('Catalog subscription not found');
+
+      const amount = body.amount ?? Number(subscription.package_price);
+      const tax = body.taxAmount;
+      const dueAt = body.dueAt ?? new Date(Date.now() + 14 * 86_400_000);
+
+      const invoice = await one(
+        `INSERT INTO subscription_invoices
+            (subscription_id, amount, tax_amount, total_amount, status, issued_at, due_at)
+         VALUES ($1, $2, $3, $4, 'ISSUED', now(), $5)
+         RETURNING *`,
+        [subscriptionId, amount, tax, amount + tax, dueAt],
+      );
+      return invoice;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Internet subscriptions
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/internet-subscriptions',
+    { ...guard, schema: { tags: ['admin'], summary: 'List internet subscriptions' } },
+    async (request) => {
+      const filters = validate(subscriptionListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`sis.status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(s.store_name ILIKE $${params.length} OR ip.package_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT sis.internet_subscription_id AS subscription_id, sis.store_id,
+                s.store_name, s.slug AS store_slug,
+                ip.internet_package_id AS package_id, ip.package_name,
+                ip.billing_period, ip.price, ip.bandwidth_down_mbps, ip.bandwidth_up_mbps,
+                sis.status, sis.start_at, sis.end_at, sis.next_billing_at,
+                (SELECT count(*) FROM internet_subscription_invoices i
+                  WHERE i.internet_subscription_id = sis.internet_subscription_id) AS invoice_count,
+                (SELECT COALESCE(sum(i.total_amount), 0) FROM internet_subscription_invoices i
+                  WHERE i.internet_subscription_id = sis.internet_subscription_id
+                    AND i.status IN ('ISSUED', 'OVERDUE')) AS outstanding_total,
+                (SELECT count(*) FROM store_internet_services svc
+                  WHERE svc.internet_subscription_id = sis.internet_subscription_id) AS service_count,
+                count(*) OVER() AS total_count
+           FROM store_internet_subscriptions sis
+           JOIN stores s ON s.store_id = sis.store_id
+           JOIN internet_service_packages ip ON ip.internet_package_id = sis.internet_package_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN sis.status = 'ACTIVE' THEN 0 ELSE 1 END, sis.start_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.patch(
+    '/admin/internet-subscriptions/:subscriptionId',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change internet subscription status' } },
+    async (request) => {
+      const { subscriptionId } = validate(subscriptionIdParam, request.params);
+      const body = validate(subscriptionStatusSchema, request.body);
+      const updated = await one(
+        `UPDATE store_internet_subscriptions
+            SET status = $1, updated_at = now()
+          WHERE internet_subscription_id = $2
+          RETURNING internet_subscription_id AS subscription_id, status,
+                    start_at, end_at, next_billing_at`,
+        [body.status, subscriptionId],
+      );
+      if (!updated) throw AppError.notFound('Internet subscription not found');
+      return updated;
+    },
+  );
+
+  app.post(
+    '/admin/internet-subscriptions/:subscriptionId/invoices',
+    { ...guard, schema: { tags: ['admin'], summary: 'Issue an internet invoice' } },
+    async (request) => {
+      const { subscriptionId } = validate(subscriptionIdParam, request.params);
+      const body = validate(invoiceCreateSchema, request.body);
+
+      const subscription = await one<{ package_price: string }>(
+        `SELECT ip.price AS package_price
+           FROM store_internet_subscriptions sis
+           JOIN internet_service_packages ip
+             ON ip.internet_package_id = sis.internet_package_id
+          WHERE sis.internet_subscription_id = $1`,
+        [subscriptionId],
+      );
+      if (!subscription) throw AppError.notFound('Internet subscription not found');
+
+      const amount = body.amount ?? Number(subscription.package_price);
+      const tax = body.taxAmount;
+      const dueAt = body.dueAt ?? new Date(Date.now() + 14 * 86_400_000);
+
+      const invoice = await one(
+        `INSERT INTO internet_subscription_invoices
+            (internet_subscription_id, amount, tax_amount, total_amount, status, issued_at, due_at)
+         VALUES ($1, $2, $3, $4, 'ISSUED', now(), $5)
+         RETURNING internet_invoice_id AS invoice_id, invoice_number, amount, tax_amount,
+                   total_amount, status, issued_at, due_at, paid_at, created_at`,
+        [subscriptionId, amount, tax, amount + tax, dueAt],
+      );
+      return invoice;
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Invoices
+  // -------------------------------------------------------------------------
+  app.get(
+    '/admin/catalog-invoices',
+    { ...guard, schema: { tags: ['admin'], summary: 'List catalog invoices' } },
+    async (request) => {
+      const filters = validate(invoiceListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`i.status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(i.invoice_number ILIKE $${params.length}
+            OR s.store_name ILIKE $${params.length}
+            OR sp.package_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT i.invoice_id, i.invoice_number, i.amount, i.tax_amount, i.total_amount,
+                i.status, i.issued_at, i.due_at, i.paid_at, i.created_at,
+                ss.subscription_id, s.store_id, s.store_name, s.slug AS store_slug,
+                sp.package_name, sp.billing_period,
+                'CATALOG' AS invoice_type,
+                count(*) OVER() AS total_count
+           FROM subscription_invoices i
+           JOIN store_subscriptions ss ON ss.subscription_id = i.subscription_id
+           JOIN stores s ON s.store_id = ss.store_id
+           JOIN service_packages sp ON sp.package_id = ss.package_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN i.status IN ('ISSUED', 'OVERDUE') THEN 0 ELSE 1 END,
+                   i.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.get(
+    '/admin/internet-invoices',
+    { ...guard, schema: { tags: ['admin'], summary: 'List internet invoices' } },
+    async (request) => {
+      const filters = validate(invoiceListQuery, request.query);
+      const { limit, offset, page } = getPagination(filters);
+
+      const params: unknown[] = [];
+      const conditions: string[] = ['1 = 1'];
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`i.status = $${params.length}`);
+      }
+      if (filters.q) {
+        params.push(`%${filters.q}%`);
+        conditions.push(
+          `(i.invoice_number ILIKE $${params.length}
+            OR s.store_name ILIKE $${params.length}
+            OR ip.package_name ILIKE $${params.length})`,
+        );
+      }
+
+      params.push(limit, offset);
+      const result = await query(
+        `SELECT i.internet_invoice_id AS invoice_id, i.invoice_number, i.amount,
+                i.tax_amount, i.total_amount, i.status, i.issued_at, i.due_at,
+                i.paid_at, i.created_at,
+                sis.internet_subscription_id AS subscription_id,
+                s.store_id, s.store_name, s.slug AS store_slug,
+                ip.package_name, ip.billing_period,
+                'INTERNET' AS invoice_type,
+                count(*) OVER() AS total_count
+           FROM internet_subscription_invoices i
+           JOIN store_internet_subscriptions sis
+             ON sis.internet_subscription_id = i.internet_subscription_id
+           JOIN stores s ON s.store_id = sis.store_id
+           JOIN internet_service_packages ip
+             ON ip.internet_package_id = sis.internet_package_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY CASE WHEN i.status IN ('ISSUED', 'OVERDUE') THEN 0 ELSE 1 END,
+                   i.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      const total = result.rows[0]?.total_count ? Number(result.rows[0].total_count) : 0;
+      return {
+        data: result.rows.map(({ total_count: _ignored, ...row }) => row),
+        meta: { page, limit, total },
+      };
+    },
+  );
+
+  app.patch(
+    '/admin/catalog-invoices/:invoiceId',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change a catalog invoice status' } },
+    async (request) => {
+      const { invoiceId } = validate(invoiceIdParam, request.params);
+      const body = validate(invoiceStatusSchema, request.body);
+      const updated = await one(
+        `UPDATE subscription_invoices
+            SET status = $1,
+                paid_at = CASE WHEN $2 THEN now() ELSE paid_at END,
+                issued_at = CASE WHEN $3 THEN COALESCE(issued_at, now()) ELSE issued_at END,
+                updated_at = now()
+          WHERE invoice_id = $4
+          RETURNING invoice_id, status, paid_at`,
+        [
+          body.status,
+          body.status === 'PAID',
+          ['ISSUED', 'PAID', 'OVERDUE'].includes(body.status),
+          invoiceId,
+        ],
+      );
+      if (!updated) throw AppError.notFound('Catalog invoice not found');
+      return updated;
+    },
+  );
+
+  app.patch(
+    '/admin/internet-invoices/:invoiceId',
+    { ...guard, schema: { tags: ['admin'], summary: 'Change an internet invoice status' } },
+    async (request) => {
+      const { invoiceId } = validate(invoiceIdParam, request.params);
+      const body = validate(invoiceStatusSchema, request.body);
+      const updated = await one(
+        `UPDATE internet_subscription_invoices
+            SET status = $1,
+                paid_at = CASE WHEN $2 THEN now() ELSE paid_at END,
+                issued_at = CASE WHEN $3 THEN COALESCE(issued_at, now()) ELSE issued_at END,
+                updated_at = now()
+          WHERE internet_invoice_id = $4
+          RETURNING internet_invoice_id AS invoice_id, status, paid_at`,
+        [
+          body.status,
+          body.status === 'PAID',
+          ['ISSUED', 'PAID', 'OVERDUE'].includes(body.status),
+          invoiceId,
+        ],
+      );
+      if (!updated) throw AppError.notFound('Internet invoice not found');
       return updated;
     },
   );

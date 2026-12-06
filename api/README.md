@@ -163,6 +163,16 @@ Invoke-RestMethod http://localhost:3000/api/v1/merchant/products -Method Post `
 | PATCH | `/admin/reviews/:reviewId/moderate` | setujui/tolak ulasan + catatan |
 | GET | `/admin/purchase-verifications?status=&q=` | daftar bukti pembelian |
 | PATCH | `/admin/purchase-verifications/:verificationId` | VERIFIED / REJECTED |
+| GET | `/admin/catalog-subscriptions?status=&q=` | langganan katalog |
+| PATCH | `/admin/catalog-subscriptions/:id` | ubah status langganan |
+| POST | `/admin/catalog-subscriptions/:id/invoices` | terbitkan invoice katalog |
+| GET | `/admin/internet-subscriptions?status=&q=` | langganan internet |
+| PATCH | `/admin/internet-subscriptions/:id` | ubah status langganan |
+| POST | `/admin/internet-subscriptions/:id/invoices` | terbitkan invoice internet |
+| GET | `/admin/catalog-invoices?status=&q=` | invoice katalog |
+| PATCH | `/admin/catalog-invoices/:invoiceId` | ubah status invoice |
+| GET | `/admin/internet-invoices?status=&q=` | invoice internet |
+| PATCH | `/admin/internet-invoices/:invoiceId` | ubah status invoice |
 
 ## Format response
 

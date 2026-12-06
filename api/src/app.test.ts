@@ -140,6 +140,32 @@ test('admin can list reviews and purchase verifications', async () => {
   assert.ok(verifications.json().data.length >= 3);
 });
 
+test('admin can list subscriptions and invoices', async () => {
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'admin@digixnusa.id', password: 'Admin#12345' },
+  });
+  const adminToken = login.json().token as string;
+  const headers = { authorization: `Bearer ${adminToken}` };
+
+  const [catalogSubs, internetSubs, catalogInvoices, internetInvoices] = await Promise.all([
+    app.inject({ method: 'GET', url: '/api/v1/admin/catalog-subscriptions', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/admin/internet-subscriptions', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/admin/catalog-invoices', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/admin/internet-invoices', headers }),
+  ]);
+
+  assert.equal(catalogSubs.statusCode, 200);
+  assert.ok(catalogSubs.json().data.length >= 1);
+  assert.equal(internetSubs.statusCode, 200);
+  assert.ok(internetSubs.json().data.length >= 1);
+  assert.equal(catalogInvoices.statusCode, 200);
+  assert.ok(catalogInvoices.json().data.length >= 1);
+  assert.equal(internetInvoices.statusCode, 200);
+  assert.ok(internetInvoices.json().data.length >= 1);
+});
+
 test('admin dashboard stats summarize catalog data', async () => {
   const login = await app.inject({
     method: 'POST',
