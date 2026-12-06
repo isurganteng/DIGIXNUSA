@@ -26,11 +26,13 @@ export async function generateMetadata({
   try {
     const { slug } = await params;
     const store = await catalog.store(slug);
+    const siteUrl = (process.env.SITE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
     return {
       title: store.store_name,
       description:
         store.description ??
         `${store.store_name} di ${store.market_name}. Lihat produk dan hubungi penjual.`,
+      alternates: { canonical: `${siteUrl}/stores/${store.slug}` },
     };
   } catch {
     return { title: 'Toko tidak ditemukan' };
@@ -54,9 +56,35 @@ export default async function StoreDetailPage({
 
   const products = await catalog.products({ storeSlug: slug, limit: 24 });
   const channels = store.orderingChannels.filter((channel) => channel.redirectUrl);
+  const siteUrl = (process.env.SITE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+  const storeUrl = `${siteUrl}/stores/${store.slug}`;
+
+  const storeJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Store',
+    name: store.store_name,
+    description: store.description ?? undefined,
+    url: storeUrl,
+    image: store.logo_url ?? undefined,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: store.market_address ?? undefined,
+      addressLocality: store.city ?? undefined,
+      addressRegion: store.province ?? undefined,
+      addressCountry: 'ID',
+    },
+    containedInPlace: {
+      '@type': 'ShoppingCenter',
+      name: store.market_name,
+    },
+  };
 
   return (
     <div className="container page-shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }}
+      />
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/">Beranda</Link>
         <span>/</span>

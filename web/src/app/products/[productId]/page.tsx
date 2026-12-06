@@ -33,11 +33,13 @@ export async function generateMetadata({
   try {
     const { productId } = await params;
     const product = await catalog.product(productId);
+    const siteUrl = (process.env.SITE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
     return {
       title: product.product_name,
       description:
         product.description ??
         `${product.product_name} dari ${product.store_name} di ${product.market_name}.`,
+      alternates: { canonical: `${siteUrl}/products/${product.product_id}` },
       openGraph: {
         title: product.product_name,
         description: product.description ?? undefined,
@@ -77,9 +79,45 @@ export default async function ProductDetailPage({
   const reviewCount = Number(product.reviews.review_count ?? 0);
   const rating = Number(product.reviews.average_rating ?? 0);
   const channels = (store?.orderingChannels ?? []).filter((channel) => channel.redirectUrl);
+  const siteUrl = (process.env.SITE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+  const productUrl = `${siteUrl}/products/${product.product_id}`;
+
+  const productJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.product_name,
+    description: product.description ?? undefined,
+    sku: product.sku ?? undefined,
+    category: product.category_name ?? undefined,
+    image: primaryImage ? [primaryImage] : undefined,
+    url: productUrl,
+    brand: { '@type': 'Brand', name: product.store_name },
+    offers: mainPrice
+      ? {
+          '@type': 'Offer',
+          price: Number(mainPrice.amount),
+          priceCurrency: mainPrice.currency || 'IDR',
+          availability: 'https://schema.org/InStock',
+          url: productUrl,
+          seller: { '@type': 'Store', name: product.store_name },
+        }
+      : undefined,
+    aggregateRating:
+      reviewCount > 0
+        ? {
+            '@type': 'AggregateRating',
+            ratingValue: rating,
+            reviewCount,
+          }
+        : undefined,
+  };
 
   return (
     <div className="container page-shell">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/">Beranda</Link>
         <span>/</span>

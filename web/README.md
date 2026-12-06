@@ -77,6 +77,15 @@ Tombol pada detail produk/toko berasal dari `store_ordering_channels`:
 Katalog **tidak** memproses pembayaran atau pesanan. Semua transaksi terjadi di
 kanal eksternal masing-masing toko.
 
+## SEO
+
+- Metadata per halaman (produk, toko, pasar) + canonical URL.
+- Structured data JSON-LD: `Product` (harga, rating, penjual) dan `Store`
+  (alamat, pasar).
+- `/sitemap.xml` dinamis: beranda, katalog, toko, pasar, dan produk.
+- `/robots.txt` mengizinkan katalog dan mengecualikan `/account`.
+- Area akun diberi `noindex, nofollow`.
+
 ## Script
 
 | Perintah | Fungsi |
