@@ -70,6 +70,42 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return data as T;
 }
 
+export interface UploadResult {
+  url: string;
+  path: string;
+  mimeType: string;
+  size: number;
+}
+
+async function uploadFile<T>(path: string, token: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+
+  let response: Response;
+  try {
+    response = await fetch(`${ORIGIN}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server API.');
+  }
+
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      data?.error ?? 'UPLOAD_FAILED',
+      data?.message ?? 'Gagal mengunggah file.',
+      data?.details,
+    );
+  }
+  return data as T;
+}
+
 function qs(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -521,6 +557,9 @@ export const api = {
       `/api/v1/merchant/products/${productId}/price-history`,
       { token },
     ),
+
+  uploadImage: (token: string, file: File) =>
+    uploadFile<UploadResult>('/api/v1/merchant/uploads', token, file),
 
   reviews: (
     token: string,

@@ -118,6 +118,7 @@ Admin dapat mengakses semua toko.
 | DELETE | `/merchant/products/:productId` | arsipkan produk |
 | POST | `/merchant/products/:productId/images` | tambah gambar |
 | DELETE | `/merchant/products/:productId/images/:imageId` | hapus gambar |
+| POST | `/merchant/uploads` | upload gambar (multipart field `file`, maks 5 MB) |
 | GET | `/merchant/products/:productId/prices` | semua harga |
 | POST | `/merchant/products/:productId/prices` | tambah harga |
 | PATCH | `/merchant/prices/:priceId` | ubah harga (tercatat di history) |

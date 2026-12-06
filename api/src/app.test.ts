@@ -120,6 +120,14 @@ test('merchant can read managed stores and routing master data', async () => {
   assert.ok(Array.isArray(operators.json().data));
 });
 
+test('upload endpoint requires authentication', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/merchant/uploads',
+  });
+  assert.equal(response.statusCode, 401);
+});
+
 test('admin can list reviews and purchase verifications', async () => {
   const login = await app.inject({
     method: 'POST',

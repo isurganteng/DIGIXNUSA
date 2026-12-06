@@ -57,6 +57,15 @@ Login otomatis mengarahkan ke dashboard sesuai role:
 | `/merchant/products` | Daftar produk, filter toko/status, buat produk baru |
 | `/merchant/products/:id` | Edit produk, gambar, harga, riwayat harga, arsip |
 
+### Upload gambar
+
+- Merchant dapat mengunggah gambar dari perangkat (JPEG/PNG/WebP, maks 5 MB)
+  saat mengedit produk, atau mengunggah logo toko.
+- File disimpan di `UPLOAD_DIR` API (default `api/uploads`) dan disajikan pada
+  `PUBLIC_API_URL/uploads/...`.
+- URL eksternal tetap didukung untuk gambar yang sudah di CDN.
+- Format divalidasi dari magic bytes, bukan hanya ekstensi.
+
 ### Kanal pemesanan (merchant)
 
 - **WhatsApp langsung** (`DIRECT_TO_STORE`): nomor tujuan + kode flow bot.

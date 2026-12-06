@@ -2,9 +2,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { AppError } from './errors.js';
@@ -14,6 +18,7 @@ import { catalogRoutes } from './routes/catalog.js';
 import { merchantStoreRoutes } from './routes/merchant-stores.js';
 import { merchantProductRoutes } from './routes/merchant-products.js';
 import { adminRoutes } from './routes/admin.js';
+import { uploadRoutes } from './routes/uploads.js';
 
 function pgErrorToAppError(error: { code?: string; constraint?: string; detail?: string }): AppError | null {
   switch (error.code) {
@@ -55,7 +60,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     trustProxy: true,
   });
 
-  await app.register(helmet, { contentSecurityPolicy: false });
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  });
   await app.register(cors, {
     origin: config.CORS_ORIGIN === '*' ? true : config.CORS_ORIGIN.split(',').map((v) => v.trim()),
   });
@@ -66,6 +74,22 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(rateLimit, {
     max: config.NODE_ENV === 'test' ? 10_000 : 300,
     timeWindow: '1 minute',
+  });
+
+  await mkdir(config.UPLOAD_DIR, { recursive: true });
+  await app.register(multipart, {
+    limits: {
+      fileSize: config.MAX_UPLOAD_MB * 1024 * 1024,
+      files: 1,
+    },
+  });
+  await app.register(fastifyStatic, {
+    root: path.resolve(config.UPLOAD_DIR),
+    prefix: '/uploads/',
+    cacheControl: true,
+    maxAge: '30d',
+    immutable: true,
+    decorateReply: false,
   });
 
   await app.register(swagger, {
@@ -164,6 +188,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(merchantStoreRoutes, { prefix: '/api/v1' });
   await app.register(merchantProductRoutes, { prefix: '/api/v1' });
   await app.register(adminRoutes, { prefix: '/api/v1' });
+  await app.register(uploadRoutes, { prefix: '/api/v1' });
 
   return app;
 }

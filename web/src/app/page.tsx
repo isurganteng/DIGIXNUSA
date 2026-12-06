@@ -13,6 +13,7 @@ import {
 import { catalog } from '@/lib/api';
 import { formatCurrency, formatNumber, initials, toneFor } from '@/lib/format';
 import { MarketCard, ProductCard, StoreCard } from '@/components/cards';
+import { SafeImage } from '@/components/safe-image';
 
 export default async function HomePage() {
   const [categories, markets, stores, products] = await Promise.all([
@@ -92,6 +93,11 @@ export default async function HomePage() {
               <div className="floating-card floating-product">
                 <div className={`thumb tone-${toneFor(heroProduct.product_name)}`}>
                   <span className="thumb-initials">{initials(heroProduct.product_name)}</span>
+                  <SafeImage
+                    src={heroProduct.image_url}
+                    alt={heroProduct.product_name}
+                    className="thumb-image"
+                  />
                 </div>
                 <div>
                   <span className="tiny-label">{heroProduct.store_name}</span>
@@ -107,6 +113,7 @@ export default async function HomePage() {
               <div className="floating-card floating-store">
                 <div className={`store-avatar tone-${toneFor(heroStore.store_name)}`}>
                   {initials(heroStore.store_name)}
+                  <SafeImage src={heroStore.logo_url} alt={heroStore.store_name} className="avatar-image" />
                 </div>
                 <div>
                   <strong>{heroStore.store_name}</strong>

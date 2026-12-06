@@ -15,6 +15,9 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().default('8h'),
   CORS_ORIGIN: z.string().default('*'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  UPLOAD_DIR: z.string().default('uploads'),
+  PUBLIC_API_URL: z.string().url().default('http://localhost:3000'),
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(25).default(5),
 });
 
 const parsed = envSchema.safeParse(process.env);

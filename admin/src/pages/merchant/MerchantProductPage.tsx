@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Save,
   Tag,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   ApiError,
@@ -78,6 +79,7 @@ export function MerchantProductPage() {
   const [imageUrl, setImageUrl] = useState('');
   const [imagePrimary, setImagePrimary] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [priceModal, setPriceModal] = useState<'create' | 'edit' | null>(null);
   const [editingPrice, setEditingPrice] = useState<ProductPriceRow | null>(null);
@@ -163,6 +165,32 @@ export function MerchantProductPage() {
       toast.error(err instanceof Error ? err.message : 'Gagal menambah gambar.');
     } finally {
       setSavingImage(false);
+    }
+  };
+
+  const uploadImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !token || !productId) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ukuran gambar maksimal 5 MB.');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const uploaded = await api.uploadImage(token, file);
+      await api.addProductImage(token, productId, {
+        imageUrl: uploaded.url,
+        isPrimary: imagePrimary,
+      });
+      setImagePrimary(false);
+      toast.success('Gambar berhasil diunggah.');
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -436,27 +464,41 @@ export function MerchantProductPage() {
           <h2>Gambar produk</h2>
         </div>
 
-        <form className="inline-form" onSubmit={addImage}>
-          <div className="input-with-icon">
-            <ImageIcon size={16} />
+        <div className="upload-row">
+          <label className="btn btn-primary btn-sm upload-button">
+            <Upload size={15} />
+            {uploadingImage ? 'Mengunggah…' : 'Unggah gambar'}
             <input
-              type="url"
-              required
-              placeholder="https://cdn.example.com/produk.jpg"
-              value={imageUrl}
-              onChange={(event) => setImageUrl(event.target.value)}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={uploadImageFile}
+              disabled={uploadingImage}
             />
-          </div>
+          </label>
+          <span className="hint-text inline">JPEG, PNG, atau WebP · maksimal 5 MB</span>
           <label className="checkbox">
             <input
               type="checkbox"
               checked={imagePrimary}
               onChange={(event) => setImagePrimary(event.target.checked)}
             />
-            Gambar utama
+            Jadikan gambar utama
           </label>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={savingImage}>
-            {savingImage ? 'Menyimpan…' : 'Tambah gambar'}
+        </div>
+
+        <form className="inline-form" onSubmit={addImage}>
+          <div className="input-with-icon">
+            <ImageIcon size={16} />
+            <input
+              type="url"
+              required
+              placeholder="atau tempel URL gambar: https://cdn.example.com/produk.jpg"
+              value={imageUrl}
+              onChange={(event) => setImageUrl(event.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn btn-ghost btn-sm" disabled={savingImage}>
+            {savingImage ? 'Menyimpan…' : 'Tambah dari URL'}
           </button>
         </form>
 
@@ -468,6 +510,13 @@ export function MerchantProductPage() {
               <figure key={image.image_id} className="image-card">
                 <div className="image-card-media">
                   <ImageIcon size={22} />
+                  <img
+                    src={image.image_url}
+                    alt=""
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
                 </div>
                 <figcaption>
                   {image.is_primary ? <Badge value="UTAMA" tone="teal" /> : null}

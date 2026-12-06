@@ -20,6 +20,9 @@ temp/
 *.tmp
 *.bak
 
+# Uploaded media (local storage)
+uploads/
+
 # Editors / OS
 .vscode/
 .idea/

@@ -8,18 +8,24 @@ Prasyarat: Docker Engine + Docker Compose v2.
 
 ```bash
 cp .env.example .env
-# edit .env: POSTGRES_PASSWORD, JWT_SECRET, SITE_URL
+# edit .env: POSTGRES_PASSWORD, JWT_SECRET, SITE_URL, PUBLIC_API_URL
 docker compose up -d --build
 ```
+
+`PUBLIC_API_URL` harus URL API yang dapat diakses **browser** (mis.
+`https://api.example.com`), karena dipakai untuk URL gambar hasil upload.
 
 Service:
 
 | Service | Port host | Keterangan |
 |---|---|---|
 | `db` | 5433 (opsional) | PostgreSQL 19 + PostGIS 3.7 |
-| `api` | 3000 | Fastify API + `/docs` |
+| `api` | 3000 | Fastify API + `/docs` + `/uploads` |
 | `admin` | 8080 | Admin & merchant console (nginx) |
 | `web` | 3001 | Katalog publik (Next.js) |
+
+Volume `uploads_data` menyimpan gambar produk/logo. Backup volume ini bersama
+dump database.
 
 Health:
 
@@ -38,9 +44,13 @@ kosong; setelah itu gunakan migrasi manual.
 ```bash
 # backup
 docker compose exec -T db pg_dump -U postgres -Fc digixnusa > digixnusa.dump
+docker run --rm -v digixnusa_uploads_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/uploads.tar.gz -C /data .
 
 # restore (database kosong)
 docker compose exec -T db pg_restore -U postgres -d digixnusa --clean < digixnusa.dump
+docker run --rm -v digixnusa_uploads_data:/data -v "$PWD":/backup alpine \
+  tar xzf /backup/uploads.tar.gz -C /data
 ```
 
 ### Reset total (hapus data)
@@ -128,7 +138,8 @@ Semua push ke `main` dan pull request akan diverifikasi.
 - [ ] Monitoring `/health` dan log API.
 - [ ] Rate limit API sesuai trafik (default 300/menit).
 - [ ] Migrasi baru dijalankan terkontrol (`database/10_*`), bukan lewat init.
-- [ ] Object storage untuk gambar produk (opsional, menggantikan URL manual).
+- [ ] Object storage / volume persisten untuk gambar produk sudah dibackup.
+- [ ] `PUBLIC_API_URL` mengarah ke domain API yang dapat diakses browser.
 - [ ] Rotasi kredensial & token akses.
 
 ## Catatan migrasi

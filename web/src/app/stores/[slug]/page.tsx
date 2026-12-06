@@ -16,6 +16,7 @@ import {
 import { ApiError, catalog } from '@/lib/api';
 import { formatNumber, initials, toneFor } from '@/lib/format';
 import { ProductCard } from '@/components/cards';
+import { SafeImage } from '@/components/safe-image';
 
 export async function generateMetadata({
   params,
@@ -68,6 +69,7 @@ export default async function StoreDetailPage({
         <div className="store-hero-main">
           <div className={`store-avatar xl tone-${toneFor(store.store_name)}`}>
             {initials(store.store_name)}
+            <SafeImage src={store.logo_url} alt={store.store_name} className="avatar-image" />
           </div>
           <div className="store-hero-copy">
             <span className="badge badge-light">

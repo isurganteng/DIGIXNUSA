@@ -229,7 +229,7 @@ Aplikasi `admin/` (React + Vite) dipakai oleh dua role:
 **Merchant**
 - Ringkasan toko dan produk terbaru.
 - Edit profil toko (nama, deskripsi, logo, status).
-- Kelola produk: buat, ubah, arsipkan, gambar, harga, riwayat harga.
+- Kelola produk: buat, ubah, arsipkan, gambar (upload/URL), harga, riwayat harga.
 - Kelola kanal pemesanan: WhatsApp langsung, Jastip, marketplace.
 - Hanya toko tempat merchant terdaftar aktif yang dapat diakses.
 

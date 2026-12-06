@@ -101,9 +101,9 @@ browser langsung (saat ini seluruh data diambil server-side).
 
 ## Catatan
 
-- Gambar produk toko belum tersedia di storage; kartu memakai placeholder
-  inisial dengan warna kategori agar tetap rapi. Ketika upload gambar siap,
-  komponen `ProductCard` dan `detail-media` dapat memakai `image_url`.
+- Gambar produk dan logo toko dapat diunggah merchant dari dashboard
+  (JPEG/PNG/WebP, maks 5 MB) dan langsung tampil di katalog. URL eksternal
+  tetap didukung. Jika gambar gagal dimuat, kartu memakai placeholder inisial.
 - Halaman bersifat dinamis (`force-dynamic`) supaya perubahan harga/stok dari
   dashboard langsung terlihat.
 

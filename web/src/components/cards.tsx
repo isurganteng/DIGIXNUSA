@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, MapPin, Store as StoreIcon } from 'lucide-react';
 import type { Market, ProductSummary, StoreSummary } from '@/lib/api';
 import { formatCurrency, formatNumber, initials, toneFor } from '@/lib/format';
+import { SafeImage } from '@/components/safe-image';
 
 export function ProductCard({ product }: { product: ProductSummary }) {
   const promo = product.promo_price;
@@ -12,6 +13,7 @@ export function ProductCard({ product }: { product: ProductSummary }) {
     <Link href={`/products/${product.product_id}`} className="product-card">
       <div className={`thumb tone-${toneFor(product.product_name)}`}>
         <span className="thumb-initials">{initials(product.product_name)}</span>
+        <SafeImage src={product.image_url} alt={product.product_name} className="thumb-image" />
         {product.category_name ? <span className="thumb-chip">{product.category_name}</span> : null}
         {promo ? <span className="badge badge-promo">Promo</span> : null}
       </div>
@@ -33,6 +35,7 @@ export function StoreCard({ store }: { store: StoreSummary }) {
     <Link href={`/stores/${store.slug}`} className="store-card">
       <div className={`store-avatar tone-${toneFor(store.store_name)}`}>
         {initials(store.store_name)}
+        <SafeImage src={store.logo_url} alt={store.store_name} className="avatar-image" />
       </div>
       <div className="store-body">
         <h3>{store.store_name}</h3>

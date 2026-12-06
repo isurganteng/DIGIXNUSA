@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Power,
   RefreshCw,
   Save,
+  Upload,
 } from 'lucide-react';
 import {
   ApiError,
@@ -82,6 +83,7 @@ export function MerchantStoreDetailPage() {
     status: 'DRAFT',
   });
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [channelModal, setChannelModal] = useState<'create' | 'edit' | null>(null);
   const [editingChannel, setEditingChannel] = useState<StoreChannel | null>(null);
@@ -157,6 +159,28 @@ export function MerchantStoreDetailPage() {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan toko.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadLogo = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !token || !storeId) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ukuran logo maksimal 5 MB.');
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      const uploaded = await api.uploadImage(token, file);
+      await api.updateMerchantStore(token, storeId, { logoUrl: uploaded.url });
+      toast.success('Logo toko berhasil diunggah.');
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengunggah logo.');
+    } finally {
+      setUploadingLogo(false);
     }
   };
 
@@ -308,6 +332,34 @@ export function MerchantStoreDetailPage() {
                 placeholder="https://…"
               />
             </label>
+            <div className="logo-row">
+              <div className="logo-preview">
+                {store.logo_url ? (
+                  <img
+                    src={store.logo_url}
+                    alt=""
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <span>{initials(store.store_name, store.slug)}</span>
+                )}
+              </div>
+              <div>
+                <label className="btn btn-ghost btn-sm upload-button">
+                  <Upload size={15} />
+                  {uploadingLogo ? 'Mengunggah…' : 'Unggah logo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={uploadLogo}
+                    disabled={uploadingLogo}
+                  />
+                </label>
+                <p className="hint-text">JPEG/PNG/WebP maksimal 5 MB. Logo langsung disimpan.</p>
+              </div>
+            </div>
             <label className="field">
               <span>Status publikasi</span>
               <select

@@ -23,6 +23,7 @@ import {
   toneFor,
 } from '@/lib/format';
 import { ProductCard } from '@/components/cards';
+import { SafeImage } from '@/components/safe-image';
 
 export async function generateMetadata({
   params,
@@ -71,6 +72,8 @@ export default async function ProductDetailPage({
   const retail = product.prices.find((price) => price.price_type === 'RETAIL');
   const promo = product.prices.find((price) => price.price_type === 'PROMO');
   const mainPrice = promo ?? retail ?? product.prices[0];
+  const primaryImage =
+    product.images.find((image) => image.is_primary)?.image_url ?? product.images[0]?.image_url;
   const reviewCount = Number(product.reviews.review_count ?? 0);
   const rating = Number(product.reviews.average_rating ?? 0);
   const channels = (store?.orderingChannels ?? []).filter((channel) => channel.redirectUrl);
@@ -90,6 +93,7 @@ export default async function ProductDetailPage({
       <div className="detail-layout">
         <div className={`detail-media tone-${toneFor(product.product_name)}`}>
           <span className="detail-initials">{initials(product.product_name)}</span>
+          <SafeImage src={primaryImage} alt={product.product_name} className="detail-image" />
           {product.category_name ? (
             <span className="detail-category">{product.category_name}</span>
           ) : null}
