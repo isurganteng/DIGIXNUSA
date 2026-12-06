@@ -1,0 +1,31 @@
+# Local / secrets
+.env
+.env.*
+*.local
+*.secret
+
+# Database dumps & backups
+*.sql.gz
+*.dump
+*.backup
+backup/
+backups/
+
+# Logs & temp
+*.log
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node / build artefacts (future apps)
+node_modules/
+dist/
+build/

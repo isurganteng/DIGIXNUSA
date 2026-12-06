@@ -1,0 +1,163 @@
+erDiagram
+    markets {
+        name, addressstatus
+    }
+    market_floors {
+        floor_name, level_no
+    }
+    market_maps {
+        map_version, map_asset_url
+    }
+    market_units {
+        unit_code, unit_type
+    }
+    market_unit_geometries {
+        unit_id, map_id
+        boundary_geom POLYGON
+    }
+    stores {
+        market_id, unit_id
+        store_name, slugstatus
+    }
+    merchants {
+        merchant_name, phone
+    }
+    store_merchants {
+        store_id, merchant_id
+        role, validdates
+    }
+    product_categories {
+        name, slug
+    }
+    products {
+        store_id, category_id
+        sku, namestatus
+    }
+    product_images {
+        image_url, sort_order
+    }
+    product_prices {
+        price_type, amount
+    }
+    product_price_history {
+        price_id, product_id
+        old/new amountchanged_at
+    }
+    users {
+        email, password_hash
+        role, status
+    }
+    visitor_profiles {
+        string id
+    }
+    user_auth_providers {
+        provider, subject
+    }
+    catalog_visits {
+        string id
+    }
+    product_views {
+        string id
+    }
+    marketing_consents {
+        channel, consent_status
+    }
+    purchase_verifications {
+        user_id, store_id
+        product_id, channel_id
+        status, proof_reference
+    }
+    reviews {
+        user_id, store_id
+    }
+    review_images {
+        string id
+    }
+    ordering_channels {
+        code, channel_name
+    }
+    service_operators {
+        operator_name, contact
+    }
+    market_service_operators {
+        market_id, operator_id
+    }
+    store_ordering_channels {
+        store_id, channel_id
+        route_type, bot_flow_code
+    }
+    channel_clicks {
+        string id
+    }
+    service_packages {
+        name, product_limit
+        image_limit, featuressetup_fee
+    }
+    store_subscriptions {
+        store_id, package_id
+        status, startenddates
+    }
+    subscription_invoices {
+        amount, statusdue_date
+    }
+    internet_service_packages {
+        name, bandwidthprice
+    }
+    store_internet_subscriptions {
+        store_id, internet_package_id
+        status, startenddates
+    }
+    internet_subscription_invoices {
+        amount, status
+    }
+    store_internet_services {
+        store_id, internet_subscription_id
+        service_ref, installed_at
+    }
+    markets ||--o{ market_floors : has
+    market_floors ||--o{ market_maps : has
+    market_floors ||--o{ market_units : has
+    market_units ||--o{ market_unit_geometries : has
+    market_maps ||--o{ market_unit_geometries : has
+    markets ||--o{ stores : has
+    market_units ||--o{ stores : has
+    users ||--o| merchants : has
+    stores ||--o{ store_merchants : has
+    merchants ||--o{ store_merchants : has
+    product_categories ||--o{ products : has
+    stores ||--o{ products : has
+    products ||--o{ product_images : has
+    products ||--o{ product_prices : has
+    product_prices ||--o{ product_price_history : has
+    products ||--o{ product_price_history : has
+    users ||--o| visitor_profiles : has
+    users ||--o{ user_auth_providers : has
+    users ||--o{ catalog_visits : has
+    stores ||--o{ catalog_visits : has
+    users ||--o{ product_views : has
+    products ||--o{ product_views : has
+    users ||--o{ marketing_consents : has
+    users ||--o{ purchase_verifications : has
+    stores ||--o{ purchase_verifications : has
+    ordering_channels ||--o{ purchase_verifications : has
+    products ||--o{ purchase_verifications : has
+    users ||--o{ reviews : has
+    stores ||--o{ reviews : has
+    products ||--o{ reviews : has
+    purchase_verifications ||--o{ reviews : has
+    reviews ||--o{ review_images : has
+    markets ||--o{ market_service_operators : has
+    service_operators ||--o{ market_service_operators : has
+    stores ||--o{ store_ordering_channels : has
+    ordering_channels ||--o{ store_ordering_channels : has
+    service_operators ||--o{ store_ordering_channels : has
+    store_ordering_channels ||--o{ channel_clicks : has
+    users ||--o{ channel_clicks : has
+    stores ||--o{ store_subscriptions : has
+    service_packages ||--o{ store_subscriptions : has
+    store_subscriptions ||--o{ subscription_invoices : has
+    stores ||--o{ store_internet_subscriptions : has
+    internet_service_packages ||--o{ store_internet_subscriptions : has
+    store_internet_subscriptions ||--o{ internet_subscription_invoices : has
+    store_internet_subscriptions ||--o{ store_internet_services : has
+    stores ||--o{ store_internet_services : has

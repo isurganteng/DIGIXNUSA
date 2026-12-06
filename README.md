@@ -1,0 +1,198 @@
+# DIGIXNUSA — Digital Catalog Platform
+
+Database schema **v1.2** untuk platform katalog digital DIGIXNUSA: direktori pasar,
+toko, produk, harga, ulasan terverifikasi, pengarahan kanal pemesanan (WhatsApp /
+marketplace / Jastip), analitik kunjungan, serta langganan katalog dan internet.
+
+Repo ini berisi **implementasi PostgreSQL + PostGIS dari 34 tabel inti v1.2**,
+lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
+
+- DMBS: **PostgreSQL 19**
+- Spasial: **PostGIS 3.7** (`GEOMETRY(POLYGON, 0)`)
+- Primary key: **UUID** (`gen_random_uuid()`)
+- Waktu: `TIMESTAMPTZ` (UTC), uang: `NUMERIC(18,2)`
+
+---
+
+## Struktur repo
+
+```
+.
+├─ database/
+│  ├─ 00_extensions.sql              # postgis + pgcrypto
+│  ├─ 01_tables.sql                  # 34 tabel inti
+│  ├─ 02_constraints_indexes.sql     # unique parsial, index FK, GIST, GIN
+│  ├─ 03_functions_triggers.sql      # updated_at, price history, validasi review/geom/routing
+│  ├─ 04_seed.sql                    # master data + 1 dataset demo end-to-end
+│  ├─ 10_migration_v1_1_to_v1_2.sql  # upgrade dari v1.1 (M01–M07)
+│  ├─ 99_verify.sql                  # verifikasi 34 tabel & object
+│  └─ tests/constraint_tests.sql     # regression test aturan bisnis
+├─ scripts/
+│  ├─ setup.ps1                      # buat DB + apply seluruh schema + verify
+│  └─ test-constraints.ps1           # jalankan regression test
+└─ docs/
+   ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.1.docx
+   ├─ DIGIXNUSA_Digital_Catalog_Technical_Database_Design_v1.2.docx
+   ├─ DIGIXNUSA_ERD_v1_2.mmd
+   └─ DIGIXNUSA_ERD_v1_2_OVERVIEW.png
+```
+
+---
+
+## Prasyarat
+
+1. PostgreSQL 19 terpasang dan service berjalan.
+2. PostGIS 3.7 untuk PostgreSQL 19 (bundle Windows: `postgis-bundle-pg19-3.7.0x64.zip`).
+3. PowerShell 5.1+ (Windows) atau `psql` di `PATH`.
+
+> Catatan instalasi Windows: bundle PostGIS adalah overlay ke direktori PostgreSQL
+> (mis. `D:\PostgreSQL\19`). Jika `libproj`/`pgcrypto` gagal load, pertahankan
+> `libcurl.dll`, `libssl-3-x64.dll`, dan `libcrypto-3-x64.dll` bawaan PostgreSQL;
+> PostGIS tidak membutuhkannya untuk fungsi inti.
+
+---
+
+## Quick start
+
+```powershell
+# Dari root repo
+.\scripts\setup.ps1 -PgPassword isur123
+
+# Recreate database dari nol
+.\scripts\setup.ps1 -PgPassword isur123 -Reset
+
+# Jalankan regression test (rollback otomatis)
+.\scripts\test-constraints.ps1 -PgPassword isur123
+```
+
+Jika `psql` tidak terdeteksi otomatis:
+
+```powershell
+.\scripts\setup.ps1 -PgBin "D:\PostgreSQL\19\bin" -PgPassword isur123
+```
+
+Hasil akhir:
+
+```
+postgresql://postgres@localhost:5432/digixnusa
+```
+
+### Akun demo (WAJIB diganti sebelum produksi)
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@digixnusa.id` | `Admin#12345` |
+| Merchant | `merchant@digixnusa.id` | `Merchant#12345` |
+| Visitor | `visitor@digixnusa.id` | `Visitor#12345` |
+
+---
+
+## Domain data (34 tabel)
+
+| Domain | Tabel |
+|---|---|
+| Market & spatial | `markets`, `market_floors`, `market_maps`, `market_units`, `market_unit_geometries` |
+| Store & merchant | `stores`, `merchants`, `store_merchants` |
+| Product catalog | `product_categories`, `products`, `product_images`, `product_prices`, `product_price_history` |
+| User & visitor | `users`, `visitor_profiles`, `user_auth_providers`, `marketing_consents` |
+| Analytics | `catalog_visits`, `product_views`, `channel_clicks` |
+| Review & purchase proof | `purchase_verifications`, `reviews`, `review_images` |
+| Ordering channels | `ordering_channels`, `service_operators`, `market_service_operators`, `store_ordering_channels` |
+| Catalog subscription | `service_packages`, `store_subscriptions`, `subscription_invoices` |
+| Internet subscription | `internet_service_packages`, `store_internet_subscriptions`, `internet_subscription_invoices`, `store_internet_services` |
+
+---
+
+## Aturan bisnis yang ditegakkan database
+
+- Produk **milik satu toko**; `UNIQUE(store_id, sku)`.
+- Harga hanya `RETAIL`, `WHOLESALE`, `PROMO`, `SPECIAL`; `amount >= 0`;
+  `valid_to > valid_from`; **satu harga aktif per (produk, tipe)**.
+- Setiap perubahan harga otomatis tercatat di `product_price_history`;
+  tabel histori bersifat **append-only** (UPDATE/DELETE ditolak trigger).
+- `reviews` wajib punya **tepat satu target** (`store_id` XOR `product_id`)
+  dan harus mengacu ke `purchase_verifications` milik user yang sama dengan
+  status **VERIFIED** serta target yang konsisten.
+- Review tampil hanya jika `moderation_status = APPROVED`;
+  `published_at` diisi otomatis oleh trigger.
+- `OPERATOR_JASTIP` wajib `operator_id`; `DIRECT_TO_STORE` wajib tanpa operator.
+  `route_type` hanya untuk channel `WHATSAPP_BOT`; nomor tujuan divalidasi E.164.
+- Polygon kios harus `POLYGON`, **SRID 0** (koordinat denah kartesian), dan valid
+  (`ST_IsValid`), dengan index GIST.
+- Unit toko harus berada di market yang sama dengan toko.
+- Produk pada verifikasi pembelian harus milik toko verifikasi.
+- Invoice katalog dan internet **terpisah**; `total_amount = amount + tax_amount`;
+  `store_internet_services` hanya boleh mengacu ke `store_internet_subscriptions`.
+
+---
+
+## WhatsApp routing
+
+Satu nomor/bot (`WA_BOT`) dapat dipakai banyak toko dengan dua alur:
+
+| route_type | operator_id | Contoh bot_flow_code |
+|---|---|---|
+| `DIRECT_TO_STORE` | NULL | `STORE_DIRECT` |
+| `OPERATOR_JASTIP` | wajib | `JASTIP_OPERATOR` |
+
+Katalog hanya melakukan redirect/deep link; tidak ada tabel order, cart,
+payment, atau fulfillment pada scope v1.2.
+
+---
+
+## Migrasi dari v1.1
+
+`database/10_migration_v1_1_to_v1_2.sql` menjalankan M01–M07 dan **idempoten**.
+Langkah utama:
+
+1. Aktifkan PostGIS + pgcrypto.
+2. Buat tabel langganan internet & invoice-nya.
+3. Buat `market_unit_geometries` (polygon per versi peta).
+4. Buat `purchase_verifications` dan tambahkan kolom moderasi ke `reviews`.
+5. Perbaiki relasi `store_internet_services` ke `store_internet_subscriptions`.
+6. Tambahkan kolom routing WhatsApp baru.
+7. Seed master channel.
+
+Review lama v1.1 tidak punya bukti pembelian: migrasi menandainya `REJECTED`
+dan `unpublished`; `verification_id` dibiarkan nullable sampai diverifikasi ulang.
+
+---
+
+## Verifikasi
+
+`99_verify.sql` memastikan:
+
+- ekstensi `postgis` & `pgcrypto` aktif,
+- 34 tabel inti lengkap,
+- jumlah constraint/index/trigger/function,
+- kolom spasial `SRID 0 / POLYGON`,
+- data seed konsisten (`price_history`, review publish, routing Jastip/Direct).
+
+`tests/constraint_tests.sql` menguji 20 skenario negatif/positif: harga negatif,
+duplikasi harga aktif, histori immutable, review tanpa verifikasi, target ganda,
+routing salah, polygon self-intersect, SRID geografis, unit beda market,
+invoice tidak balance, dan relasi langganan internet yang salah.
+
+---
+
+## Catatan implementasi
+
+- **UUID** dipilih agar record aman dibuat lintas service/offline.
+- **SRID 0** dipakai karena denah kios berbasis koordinat kartesian/pixel,
+  bukan koordinat GPS. Transformasi dapat dilakukan di layer aplikasi.
+- Semua waktu disimpan UTC; tampilan mengikuti timezone pengguna/market.
+- `app.user_id` (opsional) dapat di-set per request
+  (`SET LOCAL app.user_id = '<uuid>'`) untuk mengisi `changed_by` pada histori harga.
+- Index pencarian produk memakai GIN `to_tsvector('simple', ...)`.
+
+---
+
+## Keamanan
+
+- Jangan commit password database atau token GitHub.
+- Ganti akun demo dan `password_hash` sebelum produksi.
+- Gunakan role PostgreSQL khusus aplikasi (bukan `postgres`) dengan hak minimum.
+
+---
+
+Dokumen desain lengkap ada di [`docs/`](docs/).
