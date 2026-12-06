@@ -25,12 +25,17 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  ├─ 03_functions_triggers.sql      # updated_at, price history, validasi review/geom/routing
 │  ├─ 04_seed.sql                    # master data + 1 dataset demo end-to-end
 │  ├─ 10_migration_v1_1_to_v1_2.sql  # upgrade dari v1.1 (M01–M07)
+│  ├─ 05_app_role.sql                # role PostgreSQL least-privilege
 │  ├─ 99_verify.sql                  # verifikasi 34 tabel & object
 │  └─ tests/constraint_tests.sql     # regression test aturan bisnis
 ├─ scripts/
 │  ├─ setup.ps1                      # buat DB + apply seluruh schema + verify
 │  ├─ dev-all.ps1                    # jalankan API + admin + web sekaligus
+│  ├─ create-app-role.ps1            # role aplikasi (least privilege)
 │  └─ test-constraints.ps1           # jalankan regression test
+├─ docker-compose.yml                # db + api + admin + web
+├─ DEPLOYMENT.md                     # panduan deploy, backup, checklist
+├─ .github/workflows/ci.yml          # CI: schema, tests, build
 ├─ api/                              # backend API (Fastify + TypeScript)
 │  ├─ src/
 │  │  ├─ routes/                     # auth, catalog, merchant, admin
@@ -97,6 +102,19 @@ Jika `psql` tidak terdeteksi otomatis:
 ```powershell
 .\scripts\setup.ps1 -PgBin "D:\PostgreSQL\19\bin" -PgPassword isur123
 ```
+
+### Docker (produksi)
+
+```bash
+cp .env.example .env   # isi POSTGRES_PASSWORD, JWT_SECRET, SITE_URL
+docker compose up -d --build
+```
+
+- API: <http://localhost:3000> (docs `/docs`)
+- Admin: <http://localhost:8080>
+- Katalog: <http://localhost:3001>
+
+Panduan lengkap: [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 Hasil akhir:
 

@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgis/postgis:19-3.7
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: digixnusa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d digixnusa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      PGPASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/digixnusa
+      JWT_SECRET: ci-only-secret-change-in-production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            admin/package-lock.json
+            web/package-lock.json
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply database schema
+        run: |
+          for file in \
+            database/00_extensions.sql \
+            database/01_tables.sql \
+            database/02_constraints_indexes.sql \
+            database/03_functions_triggers.sql \
+            database/04_seed.sql; do
+            echo "==> $file"
+            psql -d digixnusa -v ON_ERROR_STOP=1 -f "$file"
+          done
+
+      - name: Verify schema
+        run: psql -d digixnusa -v ON_ERROR_STOP=1 -f database/99_verify.sql
+
+      - name: Constraint regression tests
+        run: psql -d digixnusa -v ON_ERROR_STOP=1 -f database/tests/constraint_tests.sql
+
+      - name: API install
+        working-directory: api
+        run: npm ci
+
+      - name: API typecheck and tests
+        working-directory: api
+        env:
+          NODE_ENV: test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Admin install, typecheck and build
+        working-directory: admin
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Web install, typecheck and build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+        env:
+          API_URL: http://127.0.0.1:3000
+          SITE_URL: http://localhost:3001

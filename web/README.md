@@ -38,11 +38,11 @@ Konfigurasi `.env.local`:
 
 ```env
 API_URL=http://127.0.0.1:3000
-NEXT_PUBLIC_SITE_URL=http://localhost:3001
+SITE_URL=http://localhost:3001
 ```
 
 > `.env.local` tidak di-commit. Untuk produksi, set `API_URL` ke URL API publik
-> dan `NEXT_PUBLIC_SITE_URL` ke domain katalog.
+> dan `SITE_URL` ke domain katalog.
 
 ## Halaman
 

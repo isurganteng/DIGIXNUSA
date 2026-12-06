@@ -1,0 +1,74 @@
+name: digixnusa
+
+services:
+  db:
+    image: postgis/postgis:19-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: digixnusa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - '${DB_PORT:-5433}:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./database/00_extensions.sql:/docker-entrypoint-initdb.d/00_extensions.sql:ro
+      - ./database/01_tables.sql:/docker-entrypoint-initdb.d/01_tables.sql:ro
+      - ./database/02_constraints_indexes.sql:/docker-entrypoint-initdb.d/02_constraints_indexes.sql:ro
+      - ./database/03_functions_triggers.sql:/docker-entrypoint-initdb.d/03_functions_triggers.sql:ro
+      - ./database/04_seed.sql:/docker-entrypoint-initdb.d/04_seed.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d digixnusa']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/digixnusa
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:3001}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '${API_PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  admin:
+    build: ./admin
+    restart: unless-stopped
+    ports:
+      - '${ADMIN_PORT:-8080}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:3000
+      SITE_URL: ${SITE_URL:-http://localhost:3001}
+    ports:
+      - '${WEB_PORT:-3001}:3001'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db_data:
