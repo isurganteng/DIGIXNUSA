@@ -14,8 +14,14 @@ interface AuthContextValue {
   user: AdminUser | null;
   loading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AdminUser>;
   logout: () => void;
+}
+
+const ALLOWED_ROLES = ['ADMIN', 'MERCHANT'];
+
+export function homePathFor(role: string | undefined): string {
+  return role === 'MERCHANT' ? '/merchant' : '/dashboard';
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -45,8 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .me(token)
       .then((current) => {
-        if (current.role !== 'ADMIN') {
-          throw new ApiError(403, 'FORBIDDEN', 'Akun ini bukan administrator.');
+        if (!ALLOWED_ROLES.includes(current.role)) {
+          throw new ApiError(403, 'FORBIDDEN', 'Akun ini tidak memiliki akses ke console.');
         }
         setUser(current);
         setError(null);
@@ -71,13 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await api.login(email, password);
-    if (response.user.role !== 'ADMIN') {
-      throw new ApiError(403, 'FORBIDDEN', 'Akun ini bukan administrator.');
+    if (!ALLOWED_ROLES.includes(response.user.role)) {
+      throw new ApiError(403, 'FORBIDDEN', 'Akun ini tidak memiliki akses ke console.');
     }
     localStorage.setItem(TOKEN_KEY, response.token);
     setToken(response.token);
     setUser(response.user);
     setError(null);
+    return response.user;
   }, []);
 
   const value = useMemo<AuthContextValue>(

@@ -104,6 +104,8 @@ Admin dapat mengakses semua toko.
 |---|---|---|
 | GET | `/merchant/stores` | toko yang dikelola |
 | GET | `/merchant/stores/:storeId` | detail + kanal |
+| GET | `/merchant/channels` | master channel aktif |
+| GET | `/merchant/operators` | operator Jastip aktif |
 | PATCH | `/merchant/stores/:storeId` | ubah nama/deskripsi/logo/status |
 | GET | `/merchant/stores/:storeId/ordering-channels` | daftar kanal |
 | POST | `/merchant/stores/:storeId/ordering-channels` | tambah kanal |

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   Store,
   Users,
   X,
@@ -13,7 +14,7 @@ import {
 import { useAuth } from '../lib/auth';
 import { initials } from '../lib/format';
 
-const NAV_ITEMS = [
+const ADMIN_NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/stores', label: 'Toko', icon: Store },
   { to: '/users', label: 'Pengguna', icon: Users },
@@ -21,16 +22,28 @@ const NAV_ITEMS = [
   { to: '/markets', label: 'Pasar', icon: Building2 },
 ];
 
+const MERCHANT_NAV = [
+  { to: '/merchant', label: 'Ringkasan', icon: LayoutDashboard },
+  { to: '/merchant/stores', label: 'Toko saya', icon: Store },
+  { to: '/merchant/products', label: 'Produk', icon: Package },
+];
+
 export function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
 
+  const items = user?.role === 'MERCHANT' ? MERCHANT_NAV : ADMIN_NAV;
+
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  const current = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
+  const current = [...items]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find(
+      (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
+    );
 
   return (
     <div className="app-shell">
@@ -39,7 +52,7 @@ export function Layout() {
           <div className="brand-mark">D</div>
           <div>
             <strong>DIGIXNUSA</strong>
-            <span>Admin Console</span>
+            <span>Admin & Merchant Console</span>
           </div>
           <button
             type="button"
@@ -52,13 +65,16 @@ export function Layout() {
         </div>
 
         <nav className="sidebar-nav">
-          <span className="sidebar-label">Menu utama</span>
-          {NAV_ITEMS.map((item) => {
+          <span className="sidebar-label">
+            {user?.role === 'MERCHANT' ? 'Menu merchant' : 'Menu utama'}
+          </span>
+          {items.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/merchant'}
                 className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
               >
                 <Icon size={19} />
@@ -72,7 +88,7 @@ export function Layout() {
           <div className="sidebar-user">
             <div className="avatar">{initials(user?.fullName, user?.email ?? 'A')}</div>
             <div className="sidebar-user-meta">
-              <strong>{user?.fullName ?? 'Administrator'}</strong>
+              <strong>{user?.fullName ?? user?.role}</strong>
               <span>{user?.email}</span>
             </div>
             <button type="button" className="icon-button" onClick={logout} title="Keluar">

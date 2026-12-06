@@ -1,21 +1,29 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { FullPageLoader } from './components/ui';
 import { Layout } from './components/Layout';
-import { useAuth } from './lib/auth';
+import { homePathFor, useAuth } from './lib/auth';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { StoresPage } from './pages/StoresPage';
 import { UsersPage } from './pages/UsersPage';
 import { MerchantsPage } from './pages/MerchantsPage';
 import { MarketsPage } from './pages/MarketsPage';
+import { MerchantOverviewPage } from './pages/merchant/MerchantOverviewPage';
+import { MerchantStoresPage } from './pages/merchant/MerchantStoresPage';
+import { MerchantStoreDetailPage } from './pages/merchant/MerchantStoreDetailPage';
+import { MerchantProductsPage } from './pages/merchant/MerchantProductsPage';
+import { MerchantProductPage } from './pages/merchant/MerchantProductPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
-function RequireAdmin() {
+function RequireRole({ allowed }: { allowed: string[] }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return <FullPageLoader label="Menyiapkan dashboard…" />;
+  if (loading) return <FullPageLoader label="Menyiapkan console…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (!allowed.includes(user.role)) {
+    return <Navigate to={homePathFor(user.role)} replace />;
+  }
   return <Outlet />;
 }
 
@@ -30,14 +38,14 @@ export function App() {
           loading ? (
             <FullPageLoader />
           ) : user ? (
-            <Navigate to="/dashboard" replace />
+            <Navigate to={homePathFor(user.role)} replace />
           ) : (
             <LoginPage />
           )
         }
       />
 
-      <Route element={<RequireAdmin />}>
+      <Route element={<RequireRole allowed={['ADMIN']} />}>
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/stores" element={<StoresPage />} />
@@ -47,9 +55,19 @@ export function App() {
         </Route>
       </Route>
 
+      <Route element={<RequireRole allowed={['MERCHANT']} />}>
+        <Route element={<Layout />}>
+          <Route path="/merchant" element={<MerchantOverviewPage />} />
+          <Route path="/merchant/stores" element={<MerchantStoresPage />} />
+          <Route path="/merchant/stores/:storeId" element={<MerchantStoreDetailPage />} />
+          <Route path="/merchant/products" element={<MerchantProductsPage />} />
+          <Route path="/merchant/products/:productId" element={<MerchantProductPage />} />
+        </Route>
+      </Route>
+
       <Route
         path="/"
-        element={<Navigate to={user ? '/dashboard' : '/login'} replace />}
+        element={<Navigate to={user ? homePathFor(user.role) : '/login'} replace />}
       />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

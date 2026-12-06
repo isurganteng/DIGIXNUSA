@@ -40,9 +40,10 @@ lengkap dengan constraint, index, trigger audit/validasi, data seed, dan test.
 │  │  └─ app.test.ts
 │  ├─ .env.example
 │  └─ README.md                      # daftar endpoint & contoh request
-├─ admin/                            # dashboard admin (React + Vite)
+├─ admin/                            # console admin & merchant (React + Vite)
 │  ├─ src/
-│  │  ├─ pages/                      # login, dashboard, toko, pengguna, merchant, pasar
+│  │  ├─ pages/                      # admin: dashboard, toko, pengguna, merchant, pasar
+│  │  │  └─ merchant/                # merchant: ringkasan, toko, produk, harga, kanal
 │  │  ├─ components/                 # layout, tabel, modal, toast
 │  │  └─ lib/                        # API client + auth context
 │  ├─ .env.example
@@ -127,7 +128,9 @@ npm run dev                     # http://localhost:5173
 
 Login: `admin@digixnusa.id` / `Admin#12345`
 
-- Dashboard, toko, pengguna, merchant, dan pasar
+- Admin: dashboard, toko, pengguna, merchant, dan pasar
+- Merchant: ringkasan, toko saya, produk, harga, gambar, kanal pemesanan
+- Login merchant: `merchant@digixnusa.id` / `Merchant#12345`
 - Panduan lengkap: [`admin/README.md`](admin/README.md)
 
 ### Menjalankan katalog publik
@@ -187,11 +190,11 @@ Backend di `api/` mencakup:
 - Validasi input Zod; error database dipetakan ke HTTP 409/422.
 - OpenAPI tersedia di `/docs`.
 
-## Admin dashboard
+## Admin & merchant console
 
-Aplikasi `admin/` (React + Vite) menyediakan:
+Aplikasi `admin/` (React + Vite) dipakai oleh dua role:
 
-- Halaman login khusus administrator.
+**Admin**
 - Ringkasan statistik: pengguna, toko, produk, pasar, merchant, ulasan,
   serta langganan katalog dan internet.
 - Manajemen toko (pencarian, filter, ubah status publikasi).
@@ -199,8 +202,15 @@ Aplikasi `admin/` (React + Vite) menyediakan:
 - Manajemen merchant (verifikasi identitas, tambah profil).
 - Direktori pasar aktif.
 
-Tampilan responsive (desktop & mobile) dan sudah diuji end-to-end dengan
-browser headless tanpa error console.
+**Merchant**
+- Ringkasan toko dan produk terbaru.
+- Edit profil toko (nama, deskripsi, logo, status).
+- Kelola produk: buat, ubah, arsipkan, gambar, harga, riwayat harga.
+- Kelola kanal pemesanan: WhatsApp langsung, Jastip, marketplace.
+- Hanya toko tempat merchant terdaftar aktif yang dapat diakses.
+
+Login otomatis mengarahkan sesuai role. Tampilan responsive (desktop & mobile)
+dan sudah diuji end-to-end dengan browser headless tanpa error console.
 
 ## Katalog publik
 

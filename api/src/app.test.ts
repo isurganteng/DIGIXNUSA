@@ -104,6 +104,22 @@ test('merchant cannot access admin endpoints', async () => {
   assert.equal(response.statusCode, 403);
 });
 
+test('merchant can read managed stores and routing master data', async () => {
+  const headers = { authorization: `Bearer ${token}` };
+  const [stores, channels, operators] = await Promise.all([
+    app.inject({ method: 'GET', url: '/api/v1/merchant/stores', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/merchant/channels', headers }),
+    app.inject({ method: 'GET', url: '/api/v1/merchant/operators', headers }),
+  ]);
+
+  assert.equal(stores.statusCode, 200);
+  assert.ok(stores.json().data.length >= 1);
+  assert.equal(channels.statusCode, 200);
+  assert.ok(channels.json().data.length >= 1);
+  assert.equal(operators.statusCode, 200);
+  assert.ok(Array.isArray(operators.json().data));
+});
+
 test('admin dashboard stats summarize catalog data', async () => {
   const login = await app.inject({
     method: 'POST',

@@ -1,6 +1,6 @@
-# DIGIXNUSA Admin Dashboard
+# DIGIXNUSA Admin & Merchant Console
 
-Aplikasi web untuk administrator mengelola data katalog DIGIXNUSA v1.2.
+Aplikasi web untuk admin dan merchant mengelola katalog DIGIXNUSA v1.2.
 
 - **Stack**: React 19 + TypeScript + Vite + React Router
 - **Styling**: CSS murni (design system ringan, responsive)
@@ -13,41 +13,68 @@ Aplikasi web untuk administrator mengelola data katalog DIGIXNUSA v1.2.
 # 1. Database + seed
 .\scripts\setup.ps1 -PgPassword isur123
 
-# 2. API
-cd api
-npm install
-npm run dev            # http://localhost:3000
+# 2. Jalankan semua service (API + admin + web)
+.\scripts\dev-all.ps1
 
-# 3. Admin UI (terminal lain)
-cd admin
-npm install
-npm run dev            # http://localhost:5173
+# atau manual
+cd api; npm run dev     # http://localhost:3000
+cd admin; npm run dev   # http://localhost:5173
 ```
 
-Vite mem-proxy `/api` dan `/auth` ke `http://127.0.0.1:3000`, jadi UI bisa
-langsung memanggil API tanpa konfigurasi CORS.
+Akun demo:
 
-Login demo:
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@digixnusa.id` | `Admin#12345` |
+| Merchant | `merchant@digixnusa.id` | `Merchant#12345` |
 
-```
-admin@digixnusa.id / Admin#12345
-```
+Login otomatis mengarahkan ke dashboard sesuai role:
 
-## Halaman
+- Admin → `/dashboard`
+- Merchant → `/merchant`
 
-| Halaman | Fungsi |
+## Halaman Admin
+
+| Route | Fungsi |
 |---|---|
-| `/login` | Login administrator (JWT disimpan di localStorage) |
-| `/dashboard` | Statistik pengguna, toko, produk, pasar, merchant, ulasan, langganan; toko & pengguna terbaru |
-| `/stores` | Daftar toko, filter status/pencarian, ubah status publikasi |
-| `/users` | Daftar pengguna, filter role/status, tambah pengguna, ubah status |
+| `/dashboard` | Statistik pengguna, toko, produk, pasar, merchant, ulasan, langganan |
+| `/stores` | Semua toko, filter status/pencarian, ubah status publikasi |
+| `/users` | Pengguna, filter role/status, tambah akun, ubah status |
 | `/merchants` | Profil merchant, status verifikasi, tambah merchant |
-| `/markets` | Direktori pasar aktif + jumlah toko |
+| `/markets` | Direktori pasar aktif |
 
-Proteksi:
-- Semua route selain `/login` membutuhkan sesi admin.
+## Halaman Merchant
+
+| Route | Fungsi |
+|---|---|
+| `/merchant` | Ringkasan toko, jumlah produk, produk terbaru |
+| `/merchant/stores` | Daftar toko tempat merchant aktif |
+| `/merchant/stores/:id` | Edit profil toko, kelola kanal pemesanan, daftar produk |
+| `/merchant/products` | Daftar produk, filter toko/status, buat produk baru |
+| `/merchant/products/:id` | Edit produk, gambar, harga, riwayat harga, arsip |
+
+### Kanal pemesanan (merchant)
+
+- **WhatsApp langsung** (`DIRECT_TO_STORE`): nomor tujuan + kode flow bot.
+- **Jastip** (`OPERATOR_JASTIP`): pilih operator + nomor tujuan.
+- **Marketplace**: URL eksternal (Shopee, Tokopedia, MARKETARA).
+- Kanal dapat diaktifkan/nonaktifkan tanpa menghapus riwayat klik.
+
+### Harga
+
+- Tipe: `RETAIL`, `WHOLESALE`, `PROMO`, `SPECIAL`.
+- Satu harga aktif per tipe (ditegakkan database).
+- Setiap perubahan otomatis masuk `product_price_history` (append-only).
+- Minimal satu harga **RETAIL** agar produk tampil di katalog publik.
+
+## Proteksi & scope
+
+- Semua route selain `/login` membutuhkan sesi.
 - Token divalidasi ke `GET /auth/me` saat aplikasi dibuka.
-- Akun non-admin ditolak walaupun kredensial valid.
+- Admin dan merchant memakai login yang sama; menu difilter berdasarkan role.
+- Merchant hanya dapat mengubah toko tempat ia terdaftar aktif
+  (`store_merchants.end_at IS NULL`) — ditegakkan kembali oleh API.
+- Merchant yang membuka route admin otomatis diarahkan ke `/merchant`.
 - Respons 401 otomatis mengakhiri sesi.
 
 ## Script
@@ -60,8 +87,6 @@ Proteksi:
 | `npm run typecheck` | Type check |
 
 ## Konfigurasi produksi
-
-Build frontend:
 
 ```powershell
 npm run build
@@ -77,9 +102,9 @@ npm run build
 
 Lalu izinkan origin frontend di `CORS_ORIGIN` milik API.
 
-## Catatan keamanan
+## Catatan
 
-- Dashboard ini hanya untuk role **ADMIN**.
-- Jangan menyimpan token di tempat lain selain localStorage (atau ganti ke
-  httpOnly cookie jika arsitektur memungkinkan).
+- Gambar produk disimpan sebagai URL. Upload file ke object storage belum
+  termasuk; gunakan URL CDN sementara.
+- Harga dan kanal yang dinonaktifkan tidak dihapus, sehingga audit tetap utuh.
 - Ganti akun demo dan `JWT_SECRET` sebelum produksi.

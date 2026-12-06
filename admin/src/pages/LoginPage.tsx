@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
@@ -12,29 +12,25 @@ import {
   Users,
 } from 'lucide-react';
 import { ApiError } from '../lib/api';
-import { useAuth } from '../lib/auth';
+import { homePathFor, useAuth } from '../lib/auth';
 import { ErrorBanner } from '../components/ui';
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const from =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/dashboard';
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      await login(email.trim(), password);
-      navigate(from, { replace: true });
+      const user = await login(email.trim(), password);
+      navigate(homePathFor(user.role), { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(
@@ -52,9 +48,14 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = () => {
-    setEmail('admin@digixnusa.id');
-    setPassword('Admin#12345');
+  const fillDemo = (role: 'admin' | 'merchant') => {
+    if (role === 'admin') {
+      setEmail('admin@digixnusa.id');
+      setPassword('Admin#12345');
+    } else {
+      setEmail('merchant@digixnusa.id');
+      setPassword('Merchant#12345');
+    }
     setError(null);
   };
 
@@ -103,7 +104,7 @@ export function LoginPage() {
 
         <div className="login-aside-footer">
           <ShieldCheck size={16} />
-          <span>Akses khusus administrator DIGIXNUSA</span>
+          <span>Akses admin & merchant DIGIXNUSA</span>
         </div>
       </aside>
 
@@ -111,8 +112,8 @@ export function LoginPage() {
         <div className="login-card">
           <div className="login-card-head">
             <div className="brand-mark small mobile-brand">D</div>
-            <h2>Masuk ke Admin</h2>
-            <p>Gunakan akun administrator untuk melanjutkan.</p>
+            <h2>Masuk ke Console</h2>
+            <p>Gunakan akun admin atau merchant DIGIXNUSA.</p>
           </div>
 
           {error ? <ErrorBanner message={error} /> : null}
@@ -165,11 +166,20 @@ export function LoginPage() {
           <div className="login-demo">
             <div>
               <strong>Akun demo</strong>
-              <span>admin@digixnusa.id · Admin#12345</span>
+              <span>Admin · Merchant</span>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={fillDemo}>
-              Isi otomatis
-            </button>
+            <div className="login-demo-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('admin')}>
+                Admin
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => fillDemo('merchant')}
+              >
+                Merchant
+              </button>
+            </div>
           </div>
 
           <p className="login-footnote">

@@ -21,7 +21,7 @@ const storeUpdateSchema = z
 
 const channelCreateSchema = z.object({
   channelId: z.string().regex(uuidPattern),
-  routeType: z.enum(['DIRECT_TO_STORE', 'OPERATOR_JASTIP']).optional(),
+  routeType: z.enum(['DIRECT_TO_STORE', 'OPERATOR_JASTIP']).nullish(),
   operatorId: z.string().regex(uuidPattern).nullish(),
   botFlowCode: z.string().trim().max(50).nullish(),
   destinationNumber: z
@@ -42,6 +42,35 @@ const channelUpdateSchema = channelCreateSchema
 
 export async function merchantStoreRoutes(app: FastifyInstance): Promise<void> {
   const guard = { preHandler: [app.requireRole('MERCHANT', 'ADMIN')] };
+
+  app.get(
+    '/merchant/channels',
+    { ...guard, schema: { tags: ['merchant'], summary: 'Active ordering channels' } },
+    async () => {
+      const result = await query(
+        `SELECT channel_id, channel_code, channel_name, channel_type, status
+           FROM ordering_channels
+          WHERE status = 'ACTIVE'
+          ORDER BY channel_name`,
+      );
+      return { data: result.rows };
+    },
+  );
+
+  app.get(
+    '/merchant/operators',
+    { ...guard, schema: { tags: ['merchant'], summary: 'Active service operators for Jastip routing' } },
+    async () => {
+      const result = await query(
+        `SELECT operator_id, operator_name, operator_type, contact_name,
+                contact_phone, status
+           FROM service_operators
+          WHERE status = 'ACTIVE'
+          ORDER BY operator_name`,
+      );
+      return { data: result.rows };
+    },
+  );
 
   app.get(
     '/merchant/stores',

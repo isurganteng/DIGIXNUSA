@@ -157,6 +157,123 @@ export interface MarketRow {
   store_count: string | number;
 }
 
+export interface CategoryRow {
+  category_id: string;
+  category_name: string;
+  slug: string;
+}
+
+export interface ChannelRow {
+  channel_id: string;
+  channel_code: string;
+  channel_name: string;
+  channel_type: string;
+  status: string;
+}
+
+export interface OperatorRow {
+  operator_id: string;
+  operator_name: string;
+  operator_type: string;
+  contact_name: string | null;
+  contact_phone: string | null;
+  status: string;
+}
+
+export interface MerchantStoreRow {
+  store_id: string;
+  store_name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  status: string;
+  published_at: string | null;
+  market_id: string;
+  market_name: string;
+  market_slug: string;
+  unit_code: string | null;
+  product_count: string | number;
+  merchant_count: string | number;
+}
+
+export interface StoreChannel {
+  store_channel_id: string;
+  store_id: string;
+  channel_id: string;
+  operator_id: string | null;
+  route_type: string | null;
+  bot_flow_code: string | null;
+  destination_number: string | null;
+  external_url: string | null;
+  is_active: boolean;
+  priority: number;
+  channel_code: string;
+  channel_name: string;
+  channel_type: string;
+  operator_name: string | null;
+}
+
+export interface MerchantStoreDetail extends MerchantStoreRow {
+  unit_id: string | null;
+  unit_name: string | null;
+  floor_name: string | null;
+  orderingChannels: StoreChannel[];
+}
+
+export interface MerchantProductRow {
+  product_id: string;
+  store_id: string;
+  category_id: string | null;
+  sku: string | null;
+  product_name: string;
+  description: string | null;
+  unit: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  store_name: string;
+  store_slug: string;
+  image_url: string | null;
+  retail_price: string | number | null;
+}
+
+export interface ProductImageRow {
+  image_id: string;
+  image_url: string;
+  alt_text: string | null;
+  sort_order: number;
+  is_primary: boolean;
+}
+
+export interface ProductPriceRow {
+  price_id: string;
+  price_type: string;
+  amount: string | number;
+  currency: string;
+  minimum_quantity: string | number;
+  valid_from: string;
+  valid_to: string | null;
+  is_active: boolean;
+}
+
+export interface PriceHistoryRow {
+  history_id: string;
+  price_id: string | null;
+  price_type: string;
+  old_amount: string | number | null;
+  new_amount: string | number;
+  changed_by: string | null;
+  changed_at: string;
+}
+
+export interface MerchantProductDetail extends MerchantProductRow {
+  market_id: string;
+  category_name: string | null;
+  images: ProductImageRow[];
+  prices: ProductPriceRow[];
+  priceHistory: PriceHistoryRow[];
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: { email, password } }),
@@ -206,6 +323,115 @@ export const api = {
       identityStatus: string;
     },
   ) => request('/api/v1/admin/merchants', { method: 'POST', token, body }),
+
+  categories: () => request<{ data: CategoryRow[] }>('/api/v1/catalog/categories'),
+
+  operators: (token: string) =>
+    request<{ data: OperatorRow[] }>('/api/v1/merchant/operators', { token }),
+
+  channels: (token: string) =>
+    request<{ data: ChannelRow[] }>('/api/v1/merchant/channels', { token }),
+
+  merchantStores: (token: string) =>
+    request<{ data: MerchantStoreRow[] }>('/api/v1/merchant/stores', { token }),
+
+  merchantStore: (token: string, storeId: string) =>
+    request<MerchantStoreDetail>(`/api/v1/merchant/stores/${storeId}`, { token }),
+
+  updateMerchantStore: (token: string, storeId: string, body: Record<string, unknown>) =>
+    request(`/api/v1/merchant/stores/${storeId}`, { method: 'PATCH', token, body }),
+
+  storeChannels: (token: string, storeId: string) =>
+    request<{ data: StoreChannel[] }>(`/api/v1/merchant/stores/${storeId}/ordering-channels`, {
+      token,
+    }),
+
+  addChannel: (token: string, storeId: string, body: Record<string, unknown>) =>
+    request<StoreChannel>(`/api/v1/merchant/stores/${storeId}/ordering-channels`, {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  updateChannel: (token: string, storeChannelId: string, body: Record<string, unknown>) =>
+    request<StoreChannel>(`/api/v1/merchant/ordering-channels/${storeChannelId}`, {
+      method: 'PATCH',
+      token,
+      body,
+    }),
+
+  merchantProducts: (
+    token: string,
+    params: { storeId?: string; status?: string; q?: string; page?: number; limit?: number },
+  ) =>
+    request<Paginated<MerchantProductRow>>(
+      `/api/v1/merchant/products${qs(params)}`,
+      { token },
+    ),
+
+  merchantProduct: (token: string, productId: string) =>
+    request<MerchantProductDetail>(`/api/v1/merchant/products/${productId}`, { token }),
+
+  createMerchantProduct: (token: string, body: Record<string, unknown>) =>
+    request<MerchantProductDetail>('/api/v1/merchant/products', {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  updateMerchantProduct: (token: string, productId: string, body: Record<string, unknown>) =>
+    request<MerchantProductDetail>(`/api/v1/merchant/products/${productId}`, {
+      method: 'PATCH',
+      token,
+      body,
+    }),
+
+  archiveMerchantProduct: (token: string, productId: string) =>
+    request(`/api/v1/merchant/products/${productId}`, { method: 'DELETE', token }),
+
+  addProductImage: (token: string, productId: string, body: Record<string, unknown>) =>
+    request<ProductImageRow>(`/api/v1/merchant/products/${productId}/images`, {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  deleteProductImage: (token: string, productId: string, imageId: string) =>
+    request(`/api/v1/merchant/products/${productId}/images/${imageId}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  productPrices: (token: string, productId: string) =>
+    request<{ data: ProductPriceRow[] }>(`/api/v1/merchant/products/${productId}/prices`, {
+      token,
+    }),
+
+  addProductPrice: (token: string, productId: string, body: Record<string, unknown>) =>
+    request<ProductPriceRow>(`/api/v1/merchant/products/${productId}/prices`, {
+      method: 'POST',
+      token,
+      body,
+    }),
+
+  updateProductPrice: (token: string, priceId: string, body: Record<string, unknown>) =>
+    request<ProductPriceRow>(`/api/v1/merchant/prices/${priceId}`, {
+      method: 'PATCH',
+      token,
+      body,
+    }),
+
+  deactivateProductPrice: (token: string, priceId: string) =>
+    request<ProductPriceRow>(`/api/v1/merchant/prices/${priceId}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  priceHistory: (token: string, productId: string) =>
+    request<{ data: PriceHistoryRow[] }>(
+      `/api/v1/merchant/products/${productId}/price-history`,
+      { token },
+    ),
 
   markets: () => request<{ data: MarketRow[] }>('/api/v1/catalog/markets'),
 };
